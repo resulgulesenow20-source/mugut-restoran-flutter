@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/app_provider.dart';
+import '../translations/translations.dart';
+
+class AppSidebar extends StatelessWidget {
+  final bool isDrawer;
+
+  const AppSidebar({super.key, this.isDrawer = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+    final shop = appProvider.shopInfo;
+    final lang = appProvider.language;
+    final activePage = appProvider.activePage;
+
+    String t(String key) => AppTranslations.translate(key, lang);
+
+    final List<Map<String, dynamic>> menuItems = [
+      {'id': 'home', 'label': t('nav_home'), 'icon': Icons.dashboard},
+      {'id': 'orders', 'label': t('nav_orders'), 'icon': Icons.shopping_bag},
+      {'id': 'history', 'label': t('nav_history'), 'icon': Icons.history},
+      {'id': 'menu', 'label': t('nav_menu'), 'icon': Icons.restaurant_menu},
+      {'id': 'campaigns', 'label': t('nav_campaigns'), 'icon': Icons.campaign},
+      {'id': 'courier', 'label': t('nav_courier'), 'icon': Icons.delivery_dining},
+      {'id': 'reports', 'label': t('nav_reports'), 'icon': Icons.assessment},
+      {'id': 'live-support', 'label': t('nav_support'), 'icon': Icons.chat_bubble},
+      {'id': 'regions', 'label': t('nav_regions'), 'icon': Icons.map},
+      {'id': 'settings', 'label': t('nav_settings'), 'icon': Icons.settings},
+    ];
+
+    Widget sidebarContent = Container(
+      width: 280,
+      color: Colors.grey.shade100,
+      child: Column(
+        children: [
+          // Logo & Shop Details
+          Container(
+            padding: const EdgeInsets.all(20.0),
+            decoration: const BoxDecoration(
+              color: Color(0xFF5D3EBC),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: Colors.white,
+                      backgroundImage: shop?.logoUrl != null && shop!.logoUrl.isNotEmpty
+                          ? NetworkImage(shop.logoUrl)
+                          : null,
+                      child: shop?.logoUrl == null || shop!.logoUrl.isEmpty
+                          ? const Text(
+                              'MG',
+                              style: TextStyle(color: Color(0xFF5D3EBC), fontWeight: FontWeight.bold),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Mugyt gelsin',
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            shop?.ownerName ?? 'Yönetici',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Shop Open/Closed Toggle button
+                InkWell(
+                  onTap: () async {
+                    try {
+                      await appProvider.toggleShopStatus();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            appProvider.shopInfo?.isOpen == true
+                                ? 'Dükkan artık AÇIK (Online) 🚀'
+                                : 'Dükkan artık KAPALI (Offline) 🚪',
+                          ),
+                          backgroundColor: appProvider.shopInfo?.isOpen == true ? Colors.green : Colors.red,
+                        ),
+                      );
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Dükkan durumu güncellenemedi.')),
+                      );
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: shop?.isOpen == true ? Colors.green.shade50 : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: shop?.isOpen == true ? Colors.green.shade200 : Colors.red.shade200,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: shop?.isOpen == true ? Colors.green : Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          shop?.isOpen == true ? t('shop_open') : t('shop_closed'),
+                          style: TextStyle(
+                            color: shop?.isOpen == true ? Colors.green.shade800 : Colors.red.shade800,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          // Navigation Menu Items
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: menuItems.map((item) {
+                final isSelected = activePage == item['id'];
+                return ListTile(
+                  leading: Icon(
+                    item['icon'],
+                    color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
+                  ),
+                  title: Text(
+                    item['label'],
+                    style: TextStyle(
+                      color: isSelected ? const Color(0xFF5D3EBC) : Colors.black,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  selected: isSelected,
+                  selectedTileColor: Colors.grey.shade200,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0)),
+                  onTap: () {
+                    appProvider.setActivePage(item['id']);
+                    if (isDrawer) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                );
+              }).toList(),
+            ),
+          ),
+
+          // Footer & Logout
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: Colors.grey.shade100)),
+            ),
+            child: Column(
+              children: [
+                // Logout Tile
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: Text(
+                    t('nav_logout'),
+                    style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Çıkış Yap'),
+                        content: const Text('Çıkış yapmak istediğinize emin misiniz?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('İptal'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              appProvider.handleLogout();
+                            },
+                            child: const TextStyle(color: Colors.red) != null ? const Text('Çıkış', style: TextStyle(color: Colors.red)) : const Text('Çıkış'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return isDrawer ? Drawer(child: sidebarContent) : sidebarContent;
+  }
+
+}

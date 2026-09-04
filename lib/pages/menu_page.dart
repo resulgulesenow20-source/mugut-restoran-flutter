@@ -15,15 +15,162 @@ class MenuPage extends StatefulWidget {
   State<MenuPage> createState() => _MenuPageState();
 }
 
+class MenuCategoryOption {
+  final String key;
+  final String translationKey;
+  final String emoji;
+  final IconData icon;
+
+  const MenuCategoryOption({
+    required this.key,
+    required this.translationKey,
+    required this.emoji,
+    required this.icon,
+  });
+}
+
+const List<MenuCategoryOption> kMenuFilterCategories = [
+  MenuCategoryOption(
+    key: 'all',
+    translationKey: 'categories_all',
+    emoji: '🌟',
+    icon: Icons.stars_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Pizzalar',
+    translationKey: 'categories_pizza',
+    emoji: '🍕',
+    icon: Icons.local_pizza_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Dönerler & Dürümler',
+    translationKey: 'categories_doner',
+    emoji: '🥙',
+    icon: Icons.kebab_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Burgerler',
+    translationKey: 'categories_burger',
+    emoji: '🍔',
+    icon: Icons.lunch_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Çorbalar',
+    translationKey: 'categories_soup',
+    emoji: '🍲',
+    icon: Icons.soup_kitchen_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Esasy tagamlar',
+    translationKey: 'categories_main',
+    emoji: '🥩',
+    icon: Icons.dinner_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Salatlar',
+    translationKey: 'categories_salad',
+    emoji: '🥗',
+    icon: Icons.eco_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Desertler',
+    translationKey: 'categories_desserts',
+    emoji: '🍰',
+    icon: Icons.cake_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Içgiler',
+    translationKey: 'categories_drinks',
+    emoji: '🥤',
+    icon: Icons.local_drink_rounded,
+  ),
+];
+
+const List<MenuCategoryOption> kMenuProductCategories = [
+  MenuCategoryOption(
+    key: 'Pizzalar',
+    translationKey: 'categories_pizza',
+    emoji: '🍕',
+    icon: Icons.local_pizza_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Dönerler & Dürümler',
+    translationKey: 'categories_doner',
+    emoji: '🥙',
+    icon: Icons.kebab_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Burgerler',
+    translationKey: 'categories_burger',
+    emoji: '🍔',
+    icon: Icons.lunch_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Çorbalar',
+    translationKey: 'categories_soup',
+    emoji: '🍲',
+    icon: Icons.soup_kitchen_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Esasy tagamlar',
+    translationKey: 'categories_main',
+    emoji: '🥩',
+    icon: Icons.dinner_dining_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Salatlar',
+    translationKey: 'categories_salad',
+    emoji: '🥗',
+    icon: Icons.eco_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Desertler',
+    translationKey: 'categories_desserts',
+    emoji: '🍰',
+    icon: Icons.cake_rounded,
+  ),
+  MenuCategoryOption(
+    key: 'Içgiler',
+    translationKey: 'categories_drinks',
+    emoji: '🥤',
+    icon: Icons.local_drink_rounded,
+  ),
+];
+
+bool matchesMenuCategory(MenuItemModel item, String filterKey) {
+  if (filterKey == 'all') return true;
+  final itemCat = item.category.trim().toLowerCase();
+  final fKey = filterKey.toLowerCase();
+  
+  if (itemCat == fKey) return true;
+  
+  if (fKey.contains('pizza') && (itemCat.contains('pizza') || itemCat.contains('пицц'))) return true;
+  if (fKey.contains('döner') && (itemCat.contains('döner') || itemCat.contains('doner') || itemCat.contains('dürüm') || itemCat.contains('шаурм') || itemCat.contains('донер'))) return true;
+  if (fKey.contains('burger') && (itemCat.contains('burger') || itemCat.contains('бургер') || itemCat.contains('fast'))) return true;
+  if (fKey.contains('çorba') && (itemCat.contains('çorba') || itemCat.contains('corba') || itemCat.contains('суп'))) return true;
+  if (fKey.contains('esasy') && (itemCat.contains('esasy') || itemCat.contains('ana') || itemCat.contains('основ'))) return true;
+  if (fKey.contains('salat') && (itemCat.contains('salat') || itemCat.contains('салат') || itemCat.contains('işdä') || itemCat.contains('meze'))) return true;
+  if (fKey.contains('desert') && (itemCat.contains('desert') || itemCat.contains('tatlı') || itemCat.contains('tatli') || itemCat.contains('десерт') || itemCat.contains('süýji'))) return true;
+  if (fKey.contains('içgi') && (itemCat.contains('içgi') || itemCat.contains('içecek') || itemCat.contains('напит') || itemCat.contains('drink'))) return true;
+
+  return false;
+}
+
+String getCategoryBadgeText(String cat) {
+  final l = cat.toLowerCase();
+  if (l.contains('pizza') || l.contains('пицц')) return '🍕 $cat';
+  if (l.contains('döner') || l.contains('doner') || l.contains('dürüm') || l.contains('шаурм') || l.contains('донер')) return '🥙 $cat';
+  if (l.contains('burger') || l.contains('бургер')) return '🍔 $cat';
+  if (l.contains('çorba') || l.contains('corba') || l.contains('суп')) return '🍲 $cat';
+  if (l.contains('esasy') || l.contains('ana') || l.contains('основ')) return '🥩 $cat';
+  if (l.contains('salat') || l.contains('салат') || l.contains('işdä')) return '🥗 $cat';
+  if (l.contains('desert') || l.contains('tatlı') || l.contains('десерт') || l.contains('süýji')) return '🍰 $cat';
+  if (l.contains('içgi') || l.contains('içecek') || l.contains('напит') || l.contains('drink')) return '🥤 $cat';
+  return '🍽️ $cat';
+}
+
 class _MenuPageState extends State<MenuPage> {
-  final Map<String, String> _categoryMap = {
-    'Tümü': 'categories_all',
-    'Ana Yemekler': 'categories_main',
-    'Ara Sıcaklar': 'categories_appetizers',
-    'Tatlılar': 'categories_desserts',
-    'İçecekler': 'categories_drinks',
-  };
-  String _activeCategory = 'Tümü';
+  String _activeCategory = 'all';
   String _searchQuery = '';
   final _searchController = TextEditingController();
 
@@ -42,8 +189,11 @@ class _MenuPageState extends State<MenuPage> {
 
     // Filter items
     final filteredItems = menuItems.where((item) {
-      final matchesCategory = _activeCategory == 'Tümü' || item.category == _activeCategory;
-      final matchesSearch = item.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesCategory = matchesMenuCategory(item, _activeCategory);
+      final matchesSearch = _searchQuery.isEmpty ||
+          item.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          item.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          item.category.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     }).toList();
 
@@ -116,18 +266,44 @@ class _MenuPageState extends State<MenuPage> {
                     // Categories
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
                       child: Row(
-                        children: _categoryMap.keys.map((catKey) {
-                          final active = _activeCategory == catKey;
+                        children: kMenuFilterCategories.map((catOpt) {
+                          final active = _activeCategory == catOpt.key;
+                          final count = catOpt.key == 'all'
+                              ? menuItems.length
+                              : menuItems.where((i) => matchesMenuCategory(i, catOpt.key)).length;
+
                           return Padding(
                             padding: const EdgeInsets.only(right: 8.0),
                             child: ChoiceChip(
-                              label: Text(t(_categoryMap[catKey]!)),
+                              label: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(t(catOpt.translationKey)),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: active ? Colors.white.withOpacity(0.25) : Colors.grey.shade200,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      count.toString(),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: active ? Colors.white : Colors.grey.shade700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                               selected: active,
-                              selectedColor: const Color(0xFFEBE6F8),
+                              selectedColor: const Color(0xFF5D3EBC),
                               backgroundColor: Colors.grey.shade100,
                               labelStyle: TextStyle(
-                                color: active ? const Color(0xFF5D3EBC) : Colors.grey.shade700,
+                                color: active ? Colors.white : Colors.grey.shade700,
                                 fontWeight: active ? FontWeight.bold : FontWeight.normal,
                               ),
                               shape: RoundedRectangleBorder(
@@ -137,7 +313,7 @@ class _MenuPageState extends State<MenuPage> {
                               onSelected: (selected) {
                                 if (selected) {
                                   setState(() {
-                                    _activeCategory = catKey;
+                                    _activeCategory = catOpt.key;
                                   });
                                 }
                               },
@@ -233,11 +409,11 @@ class _MenuPageState extends State<MenuPage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.6),
-                        borderRadius: BorderRadius.circular(4),
+                        color: Colors.black.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        item.category,
+                        getCategoryBadgeText(item.category),
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -408,8 +584,17 @@ class _MenuPageState extends State<MenuPage> {
     final nameController = TextEditingController(text: editingProduct?.name ?? '');
     final priceController = TextEditingController(text: editingProduct?.price.toString() ?? '');
     final descController = TextEditingController(text: editingProduct?.description ?? '');
-    
-    String category = editingProduct?.category ?? (_activeCategory == 'Ählisi / Все' ? 'Esasy Naharlar / Главные блюда' : _activeCategory);
+
+    String category = editingProduct?.category ?? (_activeCategory != 'all' ? _activeCategory : 'Pizzalar');
+    if (category == 'Ana Yemekler' || category == 'Esasy naharlar' || category == 'Основные блюда') {
+      category = 'Esasy tagamlar';
+    } else if (category == 'Tatlılar' || category == 'Süýjülikler' || category == 'Десерты') {
+      category = 'Desertler';
+    } else if (category == 'İçecekler' || category == 'Içgiler' || category == 'Напитки') {
+      category = 'Içgiler';
+    } else if (category == 'Ara Sıcaklar' || category == 'Işdäaçarlar' || category == 'Закуски') {
+      category = 'Salatlar';
+    }
     bool isCampaign = editingProduct?.isCampaign ?? false;
     bool isDailyOffer = editingProduct?.isDailyOffer ?? false;
     final oldPriceController = TextEditingController(text: editingProduct?.oldPrice?.toString() ?? '');
@@ -516,15 +701,91 @@ class _MenuPageState extends State<MenuPage> {
                     decoration: InputDecoration(labelText: t('menu_product_price'), border: const OutlineInputBorder()),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: category,
-                    decoration: InputDecoration(labelText: t('menu_product_category'), border: const OutlineInputBorder()),
-                    items: [
-                      DropdownMenuItem(value: 'Ana Yemekler', child: Text(t('categories_main'))),
-                      DropdownMenuItem(value: 'Ara Sıcaklar', child: Text(t('categories_appetizers'))),
-                      DropdownMenuItem(value: 'Tatlılar', child: Text(t('categories_desserts'))),
-                      DropdownMenuItem(value: 'İçecekler', child: Text(t('categories_drinks'))),
+
+                  // Category Selection Section
+                  Row(
+                    children: [
+                      const Icon(Icons.category_rounded, size: 16, color: Color(0xFF5D3EBC)),
+                      const SizedBox(width: 6),
+                      Text(
+                        t('menu_product_category'),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Category Quick Selection Pills
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: kMenuProductCategories.map((cat) {
+                      final isSelected = category == cat.key;
+                      return InkWell(
+                        onTap: () {
+                          setDialogState(() {
+                            category = cat.key;
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFF3F0FF),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFD6C7FB),
+                              width: 1.5,
+                            ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFF5D3EBC).withOpacity(0.3),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    )
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(cat.emoji, style: const TextStyle(fontSize: 14)),
+                              const SizedBox(width: 6),
+                              Text(
+                                t(cat.translationKey),
+                                style: TextStyle(
+                                  color: isSelected ? Colors.white : const Color(0xFF371E82),
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Dropdown for Category
+                  DropdownButtonFormField<String>(
+                    value: kMenuProductCategories.any((c) => c.key == category) ? category : kMenuProductCategories.first.key,
+                    decoration: InputDecoration(
+                      labelText: t('menu_product_category'),
+                      border: const OutlineInputBorder(),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: kMenuProductCategories.map((cat) {
+                      return DropdownMenuItem<String>(
+                        value: cat.key,
+                        child: Text(
+                          t(cat.translationKey),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      );
+                    }).toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setDialogState(() {

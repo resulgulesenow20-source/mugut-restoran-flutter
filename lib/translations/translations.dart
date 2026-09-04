@@ -105,11 +105,16 @@ class AppTranslations {
       'table_action': "İşlem",
       
       // Menu Categories
-      'categories_all': "Tümü",
-      'categories_main': "Ana Yemekler",
-      'categories_appetizers': "Ara Sıcaklar",
-      'categories_desserts': "Tatlılar",
-      'categories_drinks': "İçecekler",
+      'categories_all': "🌟 Ählisi (Tümü)",
+      'categories_pizza': "🍕 Pizzalar",
+      'categories_doner': "🥙 Dönerler & Dürümler",
+      'categories_burger': "🍔 Burgerler",
+      'categories_soup': "🍲 Çorbalar",
+      'categories_main': "🥩 Esasy tagamlar",
+      'categories_salad': "🥗 Salatlar",
+      'categories_desserts': "🍰 Desertler",
+      'categories_drinks': "🥤 Içgiler (İçecekler)",
+      'categories_appetizers': "🥗 Mezeler & Salatalar",
       
       // History Page
       'history_title': "Sipariş Geçmişi",
@@ -343,11 +348,16 @@ class AppTranslations {
       'table_action': "Sargyt",
       
       // Menu Categories
-      'categories_all': "Ählisi",
-      'categories_main': "Esasy naharlar",
-      'categories_appetizers': "Işdäaçarlar",
-      'categories_desserts': "Süýjülikler",
-      'categories_drinks': "Içgiler",
+      'categories_all': "🌟 Ählisi",
+      'categories_pizza': "🍕 Pizzalar",
+      'categories_doner': "🥙 Dönerler & Dürümler",
+      'categories_burger': "🍔 Burgerler",
+      'categories_soup': "🍲 Çorbalar",
+      'categories_main': "🥩 Esasy tagamlar",
+      'categories_salad': "🥗 Salatlar",
+      'categories_desserts': "🍰 Desertler",
+      'categories_drinks': "🥤 Içgiler",
+      'categories_appetizers': "🥗 Işdäaçarlar",
       
       // History Page
       'history_title': "Sargyt Taryhy",
@@ -582,11 +592,16 @@ class AppTranslations {
       'table_action': "Действие",
       
       // Menu Categories
-      'categories_all': "Все",
-      'categories_main': "Основные блюда",
-      'categories_appetizers': "Закуски",
-      'categories_desserts': "Десерты",
-      'categories_drinks': "Напитки",
+      'categories_all': "🌟 Все",
+      'categories_pizza': "🍕 Пицца",
+      'categories_doner': "🥙 Донер и Шаурма",
+      'categories_burger': "🍔 Бургеры",
+      'categories_soup': "🍲 Супы",
+      'categories_main': "🥩 Основные блюда",
+      'categories_salad': "🥗 Салаты",
+      'categories_desserts': "🍰 Десерты",
+      'categories_drinks': "🥤 Напитки",
+      'categories_appetizers': "🥗 Закуски",
       
       // History Page
       'history_title': "История заказов",

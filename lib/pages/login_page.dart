@@ -29,10 +29,52 @@ class _LoginPageState extends State<LoginPage> {
   double _latitude = 37.96;
   double _longitude = 58.326;
 
+  static const Map<String, LatLng> _regionCoordinates = {
+    'Aşgabat': LatLng(37.9600, 58.3260),
+    'Ahal': LatLng(37.8967, 58.5283),
+    'Balkan': LatLng(39.5108, 54.3671),
+    'Balkanabat': LatLng(39.5108, 54.3671),
+    'Türkmenbaşy': LatLng(40.0222, 52.9553),
+    'Mary': LatLng(37.5997, 61.8317),
+    'Lebap': LatLng(39.0733, 63.5786),
+    'Türkmenabat': LatLng(39.0733, 63.5786),
+    'Daşoguz': LatLng(41.8363, 59.9666),
+  };
+
+  void _setRegion(String regionName) {
+    setState(() {
+      _region = regionName;
+      final coords = _regionCoordinates[regionName];
+      if (coords != null) {
+        _latitude = coords.latitude;
+        _longitude = coords.longitude;
+      }
+    });
+  }
+
+  void _detectRegionFromPhone(String phone) {
+    if (phone.startsWith('12')) {
+      _setRegion('Aşgabat');
+    } else if (phone.startsWith('13')) {
+      _setRegion('Ahal');
+    } else if (phone.startsWith('22')) {
+      _setRegion('Balkanabat');
+    } else if (phone.startsWith('24')) {
+      _setRegion('Türkmenbaşy');
+    } else if (phone.startsWith('52') || phone.startsWith('55') || phone.startsWith('56')) {
+      _setRegion('Mary');
+    } else if (phone.startsWith('42') || phone.startsWith('43') || phone.startsWith('44')) {
+      _setRegion('Türkmenabat');
+    } else if (phone.startsWith('32') || phone.startsWith('34')) {
+      _setRegion('Daşoguz');
+    }
+  }
+
   void _handleNumberClick(String num) {
     if (_phoneNumber.length < 8) {
       setState(() {
         _phoneNumber += num;
+        _detectRegionFromPhone(_phoneNumber);
       });
     }
   }
@@ -47,6 +89,7 @@ class _LoginPageState extends State<LoginPage> {
     if (_phoneNumber.isNotEmpty) {
       setState(() {
         _phoneNumber = _phoneNumber.substring(0, _phoneNumber.length - 1);
+        _detectRegionFromPhone(_phoneNumber);
       });
     }
   }
@@ -64,6 +107,7 @@ class _LoginPageState extends State<LoginPage> {
         if (exists) {
           await appProvider.handleLogin(fullPhone, {});
         } else {
+          _detectRegionFromPhone(_phoneNumber);
           setState(() {
             _step = 'shop';
           });
@@ -352,7 +396,73 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
+
+        // Region quick selector on phone screen
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF64748B)),
+                const SizedBox(width: 4),
+                const Text(
+                  'Sebit / Şäher saýlaň:',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                ),
+                const Spacer(),
+                Text(
+                  _region,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  'Aşgabat',
+                  'Ahal',
+                  'Balkanabat',
+                  'Türkmenbaşy',
+                  'Mary',
+                  'Türkmenabat',
+                  'Daşoguz',
+                ].map((r) {
+                  final isSelected = _region == r || (_region == 'Balkan' && r == 'Balkanabat') || (_region == 'Lebap' && r == 'Türkmenabat');
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      onTap: () => _setRegion(r),
+                      borderRadius: BorderRadius.circular(16),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Text(
+                          r,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected ? Colors.white : const Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
 
         // Keypad Grid
         GridView.builder(
@@ -442,7 +552,8 @@ class _LoginPageState extends State<LoginPage> {
     final MapController dialogMapController = MapController();
 
     final List<Map<String, dynamic>> cities = [
-      {'name': 'Aşgabat', 'pos': const LatLng(37.96, 58.326)},
+      {'name': 'Aşgabat', 'pos': const LatLng(37.9600, 58.3260)},
+      {'name': 'Ahal', 'pos': const LatLng(37.8967, 58.5283)},
       {'name': 'Balkanabat', 'pos': const LatLng(39.5108, 54.3671)},
       {'name': 'Türkmenbaşy', 'pos': const LatLng(40.0222, 52.9553)},
       {'name': 'Mary', 'pos': const LatLng(37.5997, 61.8317)},
@@ -577,16 +688,18 @@ class _LoginPageState extends State<LoginPage> {
                           separatorBuilder: (ctx, i) => const SizedBox(width: 6),
                           itemBuilder: (ctx, i) {
                             final c = cities[i];
+                            final pos = c['pos'] as LatLng;
+                            final isNear = (pos.latitude - tempLocation.latitude).abs() < 0.1 &&
+                                (pos.longitude - tempLocation.longitude).abs() < 0.1;
                             return Material(
-                              color: Colors.white,
+                              color: isNear ? const Color(0xFF5B21B6) : Colors.white,
                               borderRadius: BorderRadius.circular(20),
                               elevation: 2,
                               child: InkWell(
                                 onTap: () {
-                                  final p = c['pos'] as LatLng;
-                                  dialogMapController.move(p, 14.0);
+                                  dialogMapController.move(pos, 14.5);
                                   setStateDialog(() {
-                                    tempLocation = p;
+                                    tempLocation = pos;
                                   });
                                 },
                                 borderRadius: BorderRadius.circular(20),
@@ -595,11 +708,19 @@ class _LoginPageState extends State<LoginPage> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.location_city_rounded, size: 12, color: Color(0xFF5B21B6)),
+                                      Icon(
+                                        Icons.location_city_rounded,
+                                        size: 12,
+                                        color: isNear ? Colors.white : const Color(0xFF5B21B6),
+                                      ),
                                       const SizedBox(width: 4),
                                       Text(
                                         c['name'] as String,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isNear ? Colors.white : const Color(0xFF0F172A),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -679,6 +800,20 @@ class _LoginPageState extends State<LoginPage> {
                                 setState(() {
                                   _latitude = tempLocation.latitude;
                                   _longitude = tempLocation.longitude;
+                                  // Find closest region to auto-update _region
+                                  String matched = _region;
+                                  double minD = double.infinity;
+                                  _regionCoordinates.forEach((reg, pos) {
+                                    final d = (pos.latitude - tempLocation.latitude).abs() +
+                                        (pos.longitude - tempLocation.longitude).abs();
+                                    if (d < minD) {
+                                      minD = d;
+                                      matched = reg;
+                                    }
+                                  });
+                                  if (minD < 0.8) {
+                                    _region = matched;
+                                  }
                                 });
                                 Navigator.pop(context);
                               },
@@ -758,14 +893,14 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: 12),
 
-          // 5. Şäher / Welaýat Dropdown
+          // 5. Şäher / Welaýat Dropdown & Quick Chips
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -779,7 +914,17 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: _region,
+                    value: [
+                      'Aşgabat',
+                      'Ahal',
+                      'Balkan',
+                      'Balkanabat',
+                      'Türkmenbaşy',
+                      'Mary',
+                      'Lebap',
+                      'Türkmenabat',
+                      'Daşoguz',
+                    ].contains(_region) ? _region : 'Aşgabat',
                     isExpanded: true,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
                     style: const TextStyle(
@@ -790,18 +935,61 @@ class _LoginPageState extends State<LoginPage> {
                     items: const [
                       DropdownMenuItem(value: 'Aşgabat', child: Text('Aşgabat')),
                       DropdownMenuItem(value: 'Ahal', child: Text('Ahal')),
-                      DropdownMenuItem(value: 'Balkan', child: Text('Balkan (Balkanabat / Türkmenbaşy)')),
+                      DropdownMenuItem(value: 'Balkanabat', child: Text('Balkan (Balkanabat)')),
+                      DropdownMenuItem(value: 'Türkmenbaşy', child: Text('Balkan (Türkmenbaşy)')),
                       DropdownMenuItem(value: 'Mary', child: Text('Mary')),
-                      DropdownMenuItem(value: 'Lebap', child: Text('Lebap (Türkmenabat)')),
+                      DropdownMenuItem(value: 'Türkmenabat', child: Text('Lebap (Türkmenabat)')),
                       DropdownMenuItem(value: 'Daşoguz', child: Text('Daşoguz')),
                     ],
                     onChanged: (val) {
                       if (val != null) {
-                        setState(() {
-                          _region = val;
-                        });
+                        _setRegion(val);
                       }
                     },
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      'Aşgabat',
+                      'Ahal',
+                      'Balkanabat',
+                      'Türkmenbaşy',
+                      'Mary',
+                      'Türkmenabat',
+                      'Daşoguz',
+                    ].map((r) {
+                      final isSelected = _region == r ||
+                          (_region == 'Balkan' && r == 'Balkanabat') ||
+                          (_region == 'Lebap' && r == 'Türkmenabat');
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InkWell(
+                          onTap: () => _setRegion(r),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isSelected ? const Color(0xFFEDE9FE) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSelected ? const Color(0xFF8B5CF6) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Text(
+                              r,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                                color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
               ],
@@ -878,6 +1066,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Stack(
                         children: [
                           FlutterMap(
+                            key: ValueKey('preview_${_latitude}_${_longitude}'),
                             options: MapOptions(
                               initialCenter: LatLng(_latitude, _longitude),
                               initialZoom: 14.5,
@@ -927,7 +1116,7 @@ class _LoginPageState extends State<LoginPage> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
+                                '${_region} (${_latitude.toStringAsFixed(4)}, ${_longitude.toStringAsFixed(4)})',
                                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                               ),
                             ),

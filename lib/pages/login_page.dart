@@ -935,10 +935,12 @@ class _LoginPageState extends State<LoginPage> {
                     items: const [
                       DropdownMenuItem(value: 'Aşgabat', child: Text('Aşgabat')),
                       DropdownMenuItem(value: 'Ahal', child: Text('Ahal')),
-                      DropdownMenuItem(value: 'Balkanabat', child: Text('Balkan (Balkanabat)')),
-                      DropdownMenuItem(value: 'Türkmenbaşy', child: Text('Balkan (Türkmenbaşy)')),
+                      DropdownMenuItem(value: 'Balkan', child: Text('Balkan')),
+                      DropdownMenuItem(value: 'Balkanabat', child: Text('Balkanabat')),
+                      DropdownMenuItem(value: 'Türkmenbaşy', child: Text('Türkmenbaşy')),
                       DropdownMenuItem(value: 'Mary', child: Text('Mary')),
-                      DropdownMenuItem(value: 'Türkmenabat', child: Text('Lebap (Türkmenabat)')),
+                      DropdownMenuItem(value: 'Lebap', child: Text('Lebap')),
+                      DropdownMenuItem(value: 'Türkmenabat', child: Text('Türkmenabat')),
                       DropdownMenuItem(value: 'Daşoguz', child: Text('Daşoguz')),
                     ],
                     onChanged: (val) {

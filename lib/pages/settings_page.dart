@@ -546,69 +546,114 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Cover Banner Image
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        height: 140,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                    // Cover Banner Image with Floating Edit Camera Badge
+                    Stack(
+                      children: [
+                        ClipRRect(
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: _isUploadingImage
-                            ? const Center(
-                                child: CircularProgressIndicator(color: Color(0xFF5B21B6)),
-                              )
-                            : _pickedImageBytes != null
-                                ? Image.memory(
-                                    _pickedImageBytes!,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
+                          child: Container(
+                            height: 135,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: _isUploadingImage
+                                ? const Center(
+                                    child: CircularProgressIndicator(color: Color(0xFF5B21B6)),
                                   )
-                                : (shop?.coverUrl.isNotEmpty == true)
-                                    ? Image.network(
-                                        shop!.coverUrl,
+                                : _pickedImageBytes != null
+                                    ? Image.memory(
+                                        _pickedImageBytes!,
                                         fit: BoxFit.cover,
                                         width: double.infinity,
-                                        errorBuilder: (ctx, err, stack) => _buildDefaultPizzaCover(),
                                       )
-                                    : _buildDefaultPizzaCover(),
-                      ),
+                                    : (shop?.coverUrl.isNotEmpty == true)
+                                        ? Image.network(
+                                            shop!.coverUrl,
+                                            fit: BoxFit.cover,
+                                            width: double.infinity,
+                                            errorBuilder: (ctx, err, stack) => _buildDefaultPizzaCover(),
+                                          )
+                                        : _buildDefaultPizzaCover(),
+                          ),
+                        ),
+                        // Small floating camera badge on cover
+                        Positioned(
+                          bottom: 10,
+                          right: 10,
+                          child: Material(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(20),
+                            child: InkWell(
+                              onTap: _isUploadingImage ? null : _handleImagePick,
+                              borderRadius: BorderRadius.circular(20),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Değiştir',
+                                      style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                    // Bottom info & "Görseli değiştir" button
+                    // Bottom info & Sleek Half-Sized Compact Button
                     Row(
                       children: [
                         const Expanded(
                           child: Text(
                             'Müşterilerinin dikkatini çekecek güçlü bir görsel ekleyin.',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11,
                               color: Color(0xFF94A3B8),
                               fontWeight: FontWeight.w400,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.upload_outlined, size: 16, color: Color(0xFF5B21B6)),
-                          label: const Text(
-                            'Görseli değiştir',
-                            style: TextStyle(
-                              color: Color(0xFF5B21B6),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                        const SizedBox(width: 10),
+                        // Compact, half-sized elegant button
+                        Material(
+                          color: const Color(0xFFF5F3FF),
+                          borderRadius: BorderRadius.circular(8),
+                          child: InkWell(
+                            onTap: _isUploadingImage ? null : _handleImagePick,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFDDD6FE), width: 1),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: const [
+                                  Icon(Icons.upload_rounded, size: 13, color: Color(0xFF6D28D9)),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Görseli değiştir',
+                                    style: TextStyle(
+                                      color: Color(0xFF6D28D9),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF5B21B6), width: 1.2),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          ),
-                          onPressed: _isUploadingImage ? null : _handleImagePick,
                         ),
                       ],
                     ),

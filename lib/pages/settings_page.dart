@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
-import '../translations/translations.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -25,23 +24,32 @@ class _SettingsPageState extends State<SettingsPage> {
   late TextEditingController _minOrderController;
   late TextEditingController _prepTimeController;
 
-  // Selected visual
   Uint8List? _pickedImageBytes;
   String? _pickedImageName;
   bool _isUploadingImage = false;
+  bool _isSaving = false;
+
+  final List<String> _cuisineOptions = [
+    'Kafe ve restoran',
+    'Fast Food & Burger',
+    'Milli Tagamlar',
+    'Pizza & Pasta',
+    'Kofe & Süjji Tagamlar',
+    'Kebap & Şaşlyk',
+  ];
 
   @override
   void initState() {
     super.initState();
     final shop = Provider.of<AppProvider>(context, listen: false).shopInfo;
-    _nameController = TextEditingController(text: shop?.restaurantName ?? '');
-    _cuisineController = TextEditingController(text: shop?.cuisineType ?? '');
-    _phoneController = TextEditingController(text: shop?.phone ?? '');
-    _instagramController = TextEditingController(text: '@mugutgelsin'); // default or from firebase if added
+    _nameController = TextEditingController(text: shop?.restaurantName.isNotEmpty == true ? shop!.restaurantName : 'lezzet kafe');
+    _cuisineController = TextEditingController(text: shop?.cuisineType.isNotEmpty == true ? shop!.cuisineType : 'Kafe ve restoran');
+    _phoneController = TextEditingController(text: shop?.phone.isNotEmpty == true ? shop!.phone : '+90 555 123 45 67');
+    _instagramController = TextEditingController(text: '@mugutgelsin');
     _websiteController = TextEditingController(text: 'www.mugutgelsin.com');
-    _addressController = TextEditingController(text: shop?.address ?? '');
-    _minOrderController = TextEditingController(text: shop?.minOrderAmount.toString() ?? '50.0');
-    
+    _addressController = TextEditingController(text: shop?.address.isNotEmpty == true ? shop!.address : 'Atatürk Cad. No:12, 06500 Çankaya / Ankara');
+    _minOrderController = TextEditingController(text: (shop?.minOrderAmount ?? 50.0).toInt().toString());
+
     int prepTime = 30;
     if (shop != null && shop.deliveryTime.isNotEmpty) {
       final str = shop.deliveryTime.replaceAll(RegExp(r'[^0-9]'), '');
@@ -60,7 +68,6 @@ class _SettingsPageState extends State<SettingsPage> {
     _instagramController.dispose();
     _websiteController.dispose();
     _addressController.dispose();
-    _addressController.dispose();
     _minOrderController.dispose();
     _prepTimeController.dispose();
     super.dispose();
@@ -70,9 +77,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final picker = ImagePicker();
     final image = await picker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 500,
-      maxHeight: 500,
-      imageQuality: 70,
+      maxWidth: 1200,
+      maxHeight: 800,
+      imageQuality: 85,
     );
     if (image != null) {
       final bytes = await image.readAsBytes();
@@ -80,20 +87,20 @@ class _SettingsPageState extends State<SettingsPage> {
         _pickedImageBytes = bytes;
         _pickedImageName = image.name;
       });
+      await _handleImageUpload();
     }
   }
 
   Future<void> _handleImageUpload() async {
     if (_pickedImageBytes == null || _pickedImageName == null) return;
-    
+
     final appProvider = Provider.of<AppProvider>(context, listen: false);
     final dataProvider = Provider.of<DataProvider>(context, listen: false);
 
     setState(() => _isUploadingImage = true);
     try {
       final downloadUrl = await dataProvider.uploadLogoOrCover(_pickedImageBytes!, _pickedImageName!, false);
-      
-      // Update shop info locally & in Firestore
+
       await appProvider.updateShopSettings({
         'coverUrl': downloadUrl,
         'cover': downloadUrl,
@@ -106,20 +113,30 @@ class _SettingsPageState extends State<SettingsPage> {
         _pickedImageName = null;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Resim başarıyla güncellendi! ✅')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Görsel başarıyla güncellendi! ✅'),
+            backgroundColor: Color(0xFF16A34A),
+          ),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+        );
+      }
     } finally {
-      setState(() => _isUploadingImage = false);
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
+      }
     }
   }
 
   Future<void> _handleSave() async {
     if (_formKey.currentState!.validate()) {
+      setState(() => _isSaving = true);
       final appProvider = Provider.of<AppProvider>(context, listen: false);
       try {
         final double minOrder = double.tryParse(_minOrderController.text) ?? 50.0;
@@ -127,6 +144,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'restaurantName': _nameController.text.trim(),
           'cuisineType': _cuisineController.text.trim(),
           'address': _addressController.text.trim(),
+          'phone': _phoneController.text.trim(),
           'minOrderAmount': minOrder,
           'minOrderValue': minOrder.toString(),
           'Minimum Sipariş Tutarı': minOrder,
@@ -136,13 +154,24 @@ class _SettingsPageState extends State<SettingsPage> {
           'deliveryTime': '${_prepTimeController.text.trim()} dk',
         };
         await appProvider.updateShopSettings(settingsMap);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ayarlar başarıyla kaydedildi! ✨')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Ayarlar başarıyla kaydedildi! ✨'),
+              backgroundColor: Color(0xFF5B21B6),
+            ),
+          );
+        }
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
       }
     }
   }
@@ -150,367 +179,824 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
-    final t = (String k) => AppTranslations.translate(k, appProvider.language);
     final shop = appProvider.shopInfo;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
+              // ==========================================
+              // 1. HEADER: Title, Subtitle & Save Button
+              // ==========================================
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.settings, color: Color(0xFF5D3EBC)),
-                      SizedBox(width: 8),
-                      Text(
-                        t('settings_title'),
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text(
+                          'Mağaza yönetimi',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Mağazanızın görünümünü ve bilgilerini yönetin',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   ElevatedButton.icon(
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
-                    label: Text(t('settings_save')),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined, size: 16),
+                    label: const Text(
+                      'Kaydet',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5D3EBC),
+                      backgroundColor: const Color(0xFF5B21B6),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       elevation: 0,
                     ),
-                    onPressed: _handleSave,
+                    onPressed: _isSaving ? null : _handleSave,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // Language Selection
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        "Dil Seçimi / Выбор языка",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          _buildLangBtn(context, 'TM', 'tm', appProvider.language),
-                          const SizedBox(width: 8),
-                          _buildLangBtn(context, 'RU', 'ru', appProvider.language),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Image Section
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        t('settings_img_title'),
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      const SizedBox(height: 16),
-                      // Visual cover
-                      Container(
-                        height: 100,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                          image: _pickedImageBytes != null
-                              ? DecorationImage(image: MemoryImage(_pickedImageBytes!), fit: BoxFit.cover)
-                              : (shop?.coverUrl != null && shop!.coverUrl.isNotEmpty)
-                                  ? DecorationImage(image: NetworkImage(shop.coverUrl), fit: BoxFit.cover)
-                                  : null,
-                        ),
-                        alignment: Alignment.center,
-                        child: (_pickedImageBytes == null && (shop?.coverUrl == null || shop!.coverUrl.isEmpty))
-                            ? Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.camera_alt_outlined, size: 48, color: Colors.grey),
-                                  SizedBox(height: 8),
-                                  Text(t('settings_img_upload'), style: TextStyle(color: Colors.grey)),
-                                ],
-                              )
-                            : _isUploadingImage
-                                ? Container(
-                                    color: Colors.black.withOpacity(0.5),
-                                    child: const Center(
-                                      child: CircularProgressIndicator(color: Colors.white),
-                                    ),
-                                  )
-                                : null,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Dükanyň esasy suraty / Главное фото', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                SizedBox(height: 4),
-                                Text(
-                                  t('settings_img_desc'),
-                                  style: TextStyle(color: Colors.grey, fontSize: 11),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          OutlinedButton(
-                            onPressed: _isUploadingImage ? null : _handleImagePick,
-                            child: Text(_pickedImageBytes != null ? t('settings_img_change') : t('settings_img_select')),
-                          ),
-                          if (_pickedImageBytes != null) ...[
-                            const SizedBox(width: 8),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5D3EBC), foregroundColor: Colors.white),
-                              onPressed: _isUploadingImage ? null : _handleImageUpload,
-                              child: Text(t('settings_img_update')),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Corporate Profile
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(t('settings_corp_profile'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(4)),
-                            child: Row(
-                              children: [
-                                Icon(Icons.check_circle, size: 12, color: Colors.green.shade700),
-                                const SizedBox(width: 4),
-                                Text(t('settings_verified'), style: TextStyle(color: Colors.green.shade700, fontSize: 9, fontWeight: FontWeight.bold)),
-                              ],
-                            ),
+              // ==========================================
+              // 2. STATS ROW: Profil Tamamlanma & Doğrulanmış İşletme
+              // ==========================================
+              Row(
+                children: [
+                  // Left Card: Profil Tamamlanma %80
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
-
-                      // Fields Grid
-                      LayoutBuilder(
-                        builder: (ctx, constraints) {
-                          final columns = constraints.maxWidth > 600 ? 2 : 1;
-                          return GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: columns,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                            childAspectRatio: columns == 2 ? 3.5 : 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              TextFormField(
-                                controller: _nameController,
-                                decoration: InputDecoration(labelText: t('settings_shop_name'), border: OutlineInputBorder()),
-                                validator: (v) => v == null || v.isEmpty ? t('settings_shop_name_error') : null,
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFF7C3AED), width: 3),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.storefront_outlined,
+                                    color: Color(0xFF7C3AED),
+                                    size: 20,
+                                  ),
+                                ),
                               ),
-                              TextFormField(
-                                controller: _cuisineController,
-                                decoration: InputDecoration(labelText: t('settings_cuisine'), border: OutlineInputBorder()),
-                              ),
-                              TextFormField(
-                                controller: _phoneController,
-                                decoration: InputDecoration(labelText: t('settings_phone'), border: OutlineInputBorder()),
-                                readOnly: true,
-                              ),
-                              TextFormField(
-                                controller: _instagramController,
-                                decoration: const InputDecoration(labelText: 'Instagram', border: OutlineInputBorder()),
-                              ),
-                              TextFormField(
-                                controller: _websiteController,
-                                decoration: InputDecoration(labelText: t('settings_website'), border: OutlineInputBorder()),
-                              ),
-                              TextFormField(
-                                controller: _addressController,
-                                decoration: InputDecoration(labelText: t('settings_address'), border: OutlineInputBorder()),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: const [
+                                    Text(
+                                      'Profil tamamlanma',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      '%80',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Operations Section
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(t('settings_operations'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(height: 16),
-                      // Min order
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(t('settings_min_order'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          SizedBox(
-                            width: 150,
-                            child: TextFormField(
-                              controller: _minOrderController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                          ),
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: const LinearProgressIndicator(
+                              value: 0.8,
+                              backgroundColor: Color(0xFFF1F5F9),
+                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF5B21B6)),
+                              minHeight: 5,
                             ),
                           ),
                         ],
                       ),
-                      const Divider(height: 32),
-                      // Prep time
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(t('settings_prep_time'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          SizedBox(
-                            width: 150,
-                            child: TextFormField(
-                              controller: _prepTimeController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+
+                  // Right Card: Doğrulanmış İşletme
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                    ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFDCFCE7),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    color: Color(0xFF16A34A),
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Doğrulanmış işletme',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0FDF4),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Text(
+                                        'Doğrulandı',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF16A34A),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-              // Danger Zone
-              Card(
-                elevation: 0,
-                color: Colors.red.shade50,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.red.shade100),
+              // ==========================================
+              // 3. CARD: Dil ve Bölge
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t('settings_danger_zone'),
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade800),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        t('settings_danger_desc'),
-                        style: TextStyle(color: Colors.red.shade700, fontSize: 12),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        icon: const Icon(Icons.delete),
-                        label: Text(t('settings_delete_account')),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.language_rounded,
+                            color: Color(0xFF6D28D9),
+                            size: 18,
+                          ),
                         ),
-                        onPressed: () {
-                          // Simple dialog
-                        },
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Dil ve bölge',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Segmented Selector (TM / RU)
+                    Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ],
-                  ),
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildSegmentButton(
+                              label: 'TM',
+                              isActive: appProvider.language == 'tm',
+                              onTap: () => appProvider.setLanguage('tm'),
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildSegmentButton(
+                              label: 'RU',
+                              isActive: appProvider.language == 'ru',
+                              onTap: () => appProvider.setLanguage('ru'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Mağazanızın dilini ve bölgesini seçin.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 32),
-              const Text(
-                'Mugut Restoran Panel - v1.0.4',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey, fontSize: 11),
+              const SizedBox(height: 16),
+
+              // ==========================================
+              // 4. CARD: Mağaza Görseli
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.image_outlined,
+                            color: Color(0xFF6D28D9),
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Mağaza görseli',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Cover Banner Image
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        height: 140,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: _isUploadingImage
+                            ? const Center(
+                                child: CircularProgressIndicator(color: Color(0xFF5B21B6)),
+                              )
+                            : _pickedImageBytes != null
+                                ? Image.memory(
+                                    _pickedImageBytes!,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                  )
+                                : (shop?.coverUrl.isNotEmpty == true)
+                                    ? Image.network(
+                                        shop!.coverUrl,
+                                        fit: BoxFit.cover,
+                                        width: double.infinity,
+                                        errorBuilder: (ctx, err, stack) => _buildDefaultPizzaCover(),
+                                      )
+                                    : _buildDefaultPizzaCover(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Bottom info & "Görseli değiştir" button
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Müşterilerinin dikkatini çekecek güçlü bir görsel ekleyin.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF94A3B8),
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.upload_outlined, size: 16, color: Color(0xFF5B21B6)),
+                          label: const Text(
+                            'Görseli değiştir',
+                            style: TextStyle(
+                              color: Color(0xFF5B21B6),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF5B21B6), width: 1.2),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          ),
+                          onPressed: _isUploadingImage ? null : _handleImagePick,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 16),
+
+              // ==========================================
+              // 5. CARD: Kurumsal Profil
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.business_outlined,
+                            color: Color(0xFF6D28D9),
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Kurumsal profil',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Input 1: Mağaza Adı
+                    _buildInputField(
+                      label: 'Mağaza adı',
+                      controller: _nameController,
+                      validator: (v) => v == null || v.isEmpty ? 'Mağaza adı gereklidir' : null,
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Input 2 & 3: Kategori (Dropdown) & Telefon (Row)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _buildDropdownField(
+                            label: 'Kategori',
+                            value: _cuisineOptions.contains(_cuisineController.text)
+                                ? _cuisineController.text
+                                : _cuisineOptions.first,
+                            items: _cuisineOptions,
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _cuisineController.text = val);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildInputField(
+                            label: 'Telefon',
+                            controller: _phoneController,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Input 4: Adres with Map Pin Icon
+                    _buildInputField(
+                      label: 'Adres',
+                      controller: _addressController,
+                      suffixIcon: const Icon(
+                        Icons.location_on_outlined,
+                        color: Color(0xFF6D28D9),
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ==========================================
+              // 6. CARD: Operasyonel Ayarlar
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.tune_rounded,
+                            color: Color(0xFF6D28D9),
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Operasyonel ayarlar',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInputField(
+                            label: 'Minimum Sipariş Tutarı',
+                            controller: _minOrderController,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildInputField(
+                            label: 'Ortalama Hazırlık Süresi (dk)',
+                            controller: _prepTimeController,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ==========================================
+              // 7. CARD: Danger Zone
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFEE2E2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tehlike Bölgesi',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFDC2626),
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Hesabınızı kapatmak veya askıya almak için lütfen destek ekibiyle iletişime geçin.',
+                      style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFDC2626)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Destek ekibiyle iletişime geçin: +993 65 000000')),
+                        );
+                      },
+                      child: const Text('Hesabı Askıya Al / Kapat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 32),
+              const Center(
+                child: Text(
+                  'Mugut Restoran Panel - v1.2.0',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 24),
             ],
           ),
         ),
       ),
     );
   }
-  Widget _buildLangBtn(BuildContext context, String label, String value, String currentLang) {
-    final active = currentLang == value;
-    return InkWell(
-      onTap: () => Provider.of<AppProvider>(context, listen: false).setLanguage(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+
+  Widget _buildSegmentButton({
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF5D3EBC) : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: active ? const Color(0xFF5D3EBC) : Colors.grey.shade300),
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
+        alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            color: active ? Colors.white : Colors.grey.shade800,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+            color: isActive ? const Color(0xFF5B21B6) : const Color(0xFF64748B),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputField({
+    required String label,
+    required TextEditingController controller,
+    Widget? suffixIcon,
+    TextInputType keyboardType = TextInputType.text,
+    String? Function(String?)? validator,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            validator: validator,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              border: InputBorder.none,
+              suffixIcon: suffixIcon != null
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 8.0),
+                      child: suffixIcon,
+                    )
+                  : null,
+              suffixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDropdownField({
+    required String label,
+    required String value,
+    required List<String> items,
+    required void Function(String?) onChanged,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: items.contains(value) ? value : items.first,
+              isExpanded: true,
+              icon: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Color(0xFF64748B),
+                size: 20,
+              ),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F172A),
+              ),
+              onChanged: onChanged,
+              items: items.map((item) {
+                return DropdownMenuItem<String>(
+                  value: item,
+                  child: Text(
+                    item,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDefaultPizzaCover() {
+    return Image.network(
+      'https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=800&auto=format&fit=crop',
+      fit: BoxFit.cover,
+      width: double.infinity,
+      errorBuilder: (ctx, err, stack) => Container(
+        color: const Color(0xFFF1F5F9),
+        child: const Center(
+          child: Icon(Icons.restaurant, color: Color(0xFF94A3B8), size: 40),
         ),
       ),
     );

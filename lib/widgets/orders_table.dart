@@ -659,30 +659,52 @@ class OrdersTableWidget extends StatelessWidget {
                 if (order.latitude != null && order.longitude != null) ...[
                   const SizedBox(height: 12),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
-                      height: 150,
+                      height: 160,
                       width: double.infinity,
                       child: FlutterMap(
                         options: MapOptions(
                           initialCenter: LatLng(order.latitude!, order.longitude!),
-                          initialZoom: 15.0,
+                          initialZoom: 15.5,
                           interactionOptions: const InteractionOptions(
                             flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                           ),
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                            subdomains: const ['a', 'b', 'c', 'd'],
                             userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                            maxZoom: 20,
                           ),
                           MarkerLayer(
                             markers: [
                               Marker(
                                 point: LatLng(order.latitude!, order.longitude!),
-                                width: 40,
-                                height: 40,
-                                child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+                                width: 50,
+                                height: 50,
+                                alignment: Alignment.topCenter,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEF4444),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.red.withValues(alpha: 0.4),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(Icons.person_pin_circle_rounded, color: Colors.white, size: 20),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),

@@ -462,16 +462,19 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                          subdomains: const ['a', 'b', 'c', 'd'],
                           userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                          maxZoom: 20,
                         ),
                         MarkerLayer(
                           markers: [
                             Marker(
                               point: tempLocation,
-                              width: 40,
-                              height: 40,
-                              child: const Icon(Icons.location_on, color: Colors.red, size: 32),
+                              width: 50,
+                              height: 50,
+                              alignment: Alignment.topCenter,
+                              child: const Icon(Icons.location_pin, color: Color(0xFF5B21B6), size: 42),
                             ),
                           ],
                         ),
@@ -632,19 +635,22 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   children: [
                     TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                      subdomains: const ['a', 'b', 'c', 'd'],
                       userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                      maxZoom: 20,
                     ),
                     MarkerLayer(
                       markers: [
                         Marker(
                           point: LatLng(_latitude, _longitude),
-                          width: 40,
-                          height: 40,
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.topCenter,
                           child: const Icon(
-                            Icons.location_on,
-                            color: Colors.red,
-                            size: 32,
+                            Icons.location_pin,
+                            color: Color(0xFF5B21B6),
+                            size: 38,
                           ),
                         ),
                       ],

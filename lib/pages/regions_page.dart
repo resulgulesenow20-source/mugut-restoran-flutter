@@ -20,6 +20,9 @@ class _RegionsPageState extends State<RegionsPage> {
   final MapController _mapController = MapController();
   String? _activeRegionId;
 
+  // Map layer state (0: Voyager Retina HD, 1: Satellite Imagery, 2: Positron Light)
+  int _selectedMapLayer = 0;
+
   // Mobile layout state
   int _mobileTabIndex = 0; // 0: List, 1: Map
 
@@ -387,13 +390,24 @@ class _RegionsPageState extends State<RegionsPage> {
     final sortedRegs = List<RegionModel>.from(regions);
     sortedRegs.sort((a, b) => b.radius.compareTo(a.radius));
 
+    final List<Map<String, dynamic>> cities = [
+      {'name': 'Aşgabat', 'pos': const LatLng(37.96, 58.326)},
+      {'name': 'Balkanabat', 'pos': const LatLng(39.5108, 54.3671)},
+      {'name': 'Türkmenbaşy', 'pos': const LatLng(40.0222, 52.9553)},
+      {'name': 'Mary', 'pos': const LatLng(37.5997, 61.8317)},
+      {'name': 'Türkmenabat', 'pos': const LatLng(39.0733, 63.5786)},
+      {'name': 'Daşoguz', 'pos': const LatLng(41.8363, 59.9666)},
+    ];
+
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
             initialCenter: center,
-            initialZoom: 12.0,
+            initialZoom: 12.5,
+            minZoom: 4.0,
+            maxZoom: 19.0,
             onTap: (tapPosition, point) {
               if (_isDrawing) {
                 setState(() {
@@ -403,10 +417,29 @@ class _RegionsPageState extends State<RegionsPage> {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-            ),
+            // Modern Map Layers (Retina Voyager HD @2x, Esri Satellite, Positron Light)
+            if (_selectedMapLayer == 0)
+              TileLayer(
+                urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                subdomains: const ['a', 'b', 'c', 'd'],
+                userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                maxZoom: 20,
+              )
+            else if (_selectedMapLayer == 1)
+              TileLayer(
+                urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                maxZoom: 19,
+              )
+            else
+              TileLayer(
+                urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}@2x.png',
+                subdomains: const ['a', 'b', 'c', 'd'],
+                userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                maxZoom: 20,
+              ),
+
+            // Polygons
             PolygonLayer(
               polygons: [
                 ...sortedRegs.where((r) => r.polygonPoints.isNotEmpty).map((reg) {
@@ -418,22 +451,22 @@ class _RegionsPageState extends State<RegionsPage> {
                   final active = _activeRegionId == reg.id || (_isDrawing && _editingRegion?.id == reg.id);
                   return Polygon(
                     points: reg.polygonPoints.map((p) => LatLng(p['lat'] ?? 0, p['lng'] ?? 0)).toList(),
-                    color: polyColor.withOpacity(active ? 0.35 : 0.12),
+                    color: polyColor.withValues(alpha: active ? 0.35 : 0.15),
                     borderColor: polyColor,
                     borderStrokeWidth: active ? 3.0 : 1.5,
-                    isFilled: true,
                   );
                 }),
                 if (_isDrawing && _currentPolygonPoints.isNotEmpty)
                   Polygon(
                     points: _currentPolygonPoints,
-                    color: Colors.blue.withOpacity(0.35),
+                    color: Colors.blue.withValues(alpha: 0.35),
                     borderColor: Colors.blue,
                     borderStrokeWidth: 3.0,
-                    isFilled: true,
                   ),
               ],
             ),
+
+            // Circles
             CircleLayer(
               circles: sortedRegs.where((r) => r.polygonPoints.isEmpty).map((reg) {
                 Color circleColor = const Color(0xFF5D3EBC);
@@ -446,34 +479,79 @@ class _RegionsPageState extends State<RegionsPage> {
 
                 return CircleMarker(
                   point: center,
-                  radius: reg.radius * 1000, // in meters
+                  radius: reg.radius * 1000,
                   useRadiusInMeter: true,
-                  color: circleColor.withOpacity(active ? 0.35 : 0.12),
+                  color: circleColor.withValues(alpha: active ? 0.35 : 0.15),
                   borderColor: circleColor,
                   borderStrokeWidth: active ? 3.0 : 1.5,
                 );
               }).toList(),
             ),
-            // Draw shop center
+
+            // Shop Center 3D Pulsing Marker
             MarkerLayer(
               markers: [
                 Marker(
                   point: center,
-                  width: 80,
-                  height: 80,
+                  width: 120,
+                  height: 100,
+                  alignment: Alignment.topCenter,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                          color: const Color(0xFF5B21B6),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF5B21B6).withValues(alpha: 0.4),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        child: const Text('Dükanyňyz / Ваш магазин', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.storefront_rounded, color: Colors.white, size: 12),
+                            SizedBox(width: 4),
+                            Text(
+                              'Dükanyňyz',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                            ),
+                          ],
+                        ),
                       ),
-                      const Icon(Icons.location_on, color: Color(0xFF5D3EBC), size: 36),
+                      const SizedBox(height: 4),
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                            ),
+                          ),
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF5B21B6),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(Icons.circle, color: Colors.white, size: 6),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -481,6 +559,127 @@ class _RegionsPageState extends State<RegionsPage> {
             ),
           ],
         ),
+
+        // Floating Top City Chips (Horizontal scrollable)
+        if (!_isDrawing)
+          Positioned(
+            top: 12,
+            left: 12,
+            right: 130,
+            child: SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: cities.length,
+                separatorBuilder: (ctx, i) => const SizedBox(width: 6),
+                itemBuilder: (ctx, i) {
+                  final c = cities[i];
+                  return Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    elevation: 2,
+                    shadowColor: Colors.black26,
+                    child: InkWell(
+                      onTap: () {
+                        _mapController.move(c['pos'] as LatLng, 13.0);
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.location_city_rounded, size: 12, color: Color(0xFF5B21B6)),
+                            const SizedBox(width: 4),
+                            Text(
+                              c['name'] as String,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+        // Floating Map Layer Switcher (Top Right)
+        if (!_isDrawing)
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              elevation: 3,
+              shadowColor: Colors.black26,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildLayerToggleBtn(icon: Icons.map_outlined, tooltip: 'HD Şehir', index: 0),
+                    const SizedBox(width: 2),
+                    _buildLayerToggleBtn(icon: Icons.satellite_alt_rounded, tooltip: 'Uydu (Satellite)', index: 1),
+                    const SizedBox(width: 2),
+                    _buildLayerToggleBtn(icon: Icons.layers_outlined, tooltip: 'Sade (Positron)', index: 2),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+        // Floating Zoom & Recenter Controls (Bottom Right)
+        if (!_isDrawing)
+          Positioned(
+            bottom: 20,
+            right: 14,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Recenter to Shop
+                FloatingActionButton.small(
+                  heroTag: 'recenter_shop',
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF5B21B6),
+                  elevation: 3,
+                  tooltip: 'Dükanyma Git / К магазину',
+                  onPressed: () => _mapController.move(center, 14.0),
+                  child: const Icon(Icons.my_location_rounded, size: 18),
+                ),
+                const SizedBox(height: 8),
+                // Zoom In
+                FloatingActionButton.small(
+                  heroTag: 'zoom_in_map',
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0F172A),
+                  elevation: 3,
+                  onPressed: () {
+                    final currentZoom = _mapController.camera.zoom;
+                    _mapController.move(_mapController.camera.center, currentZoom + 1);
+                  },
+                  child: const Icon(Icons.add, size: 20),
+                ),
+                const SizedBox(height: 4),
+                // Zoom Out
+                FloatingActionButton.small(
+                  heroTag: 'zoom_out_map',
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0F172A),
+                  elevation: 3,
+                  onPressed: () {
+                    final currentZoom = _mapController.camera.zoom;
+                    _mapController.move(_mapController.camera.center, currentZoom - 1);
+                  },
+                  child: const Icon(Icons.remove, size: 20),
+                ),
+              ],
+            ),
+          ),
+
+        // Polygon drawing banner overlay
         if (_isDrawing)
           Positioned(
             top: 16,
@@ -489,6 +688,7 @@ class _RegionsPageState extends State<RegionsPage> {
             child: Card(
               color: Colors.white,
               elevation: 4,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               child: Padding(
                 padding: const EdgeInsets.all(12.0),
                 child: Column(
@@ -497,19 +697,19 @@ class _RegionsPageState extends State<RegionsPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.draw, color: Colors.blue),
+                        const Icon(Icons.draw_rounded, color: Color(0xFF5B21B6)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _currentPolygonPoints.isEmpty
                                 ? 'Karta degip zolagyň burçlaryny çyzyň. / Нарисуйте углы зоны, касаясь карты.'
                                 : '${_currentPolygonPoints.length} nokat goşuldy. / точек добавлено.',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ),
                         if (_currentPolygonPoints.isNotEmpty)
                           IconButton(
-                            icon: const Icon(Icons.undo, color: Colors.deepPurple),
+                            icon: const Icon(Icons.undo, color: Color(0xFF5B21B6)),
                             tooltip: 'Soňky nokady poz / Удалить последнюю точку',
                             onPressed: () {
                               setState(() {
@@ -525,7 +725,11 @@ class _RegionsPageState extends State<RegionsPage> {
                       children: [
                         Expanded(
                           child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade600,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
                             onPressed: () {
                               setState(() {
                                 _isDrawing = false;
@@ -533,13 +737,17 @@ class _RegionsPageState extends State<RegionsPage> {
                                 _editingRegion = null;
                               });
                             },
-                            child: const Text('Bes et / Отмена', style: TextStyle(color: Colors.white, fontSize: 13), textAlign: TextAlign.center),
+                            child: const Text('Bes et / Отмена', style: TextStyle(fontSize: 13), textAlign: TextAlign.center),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF16A34A),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
                             onPressed: _currentPolygonPoints.length >= 3
                                 ? () {
                                     _showAddEditRegionDialog(context, _editingRegion, _currentPolygonPoints, center, t);
@@ -548,7 +756,7 @@ class _RegionsPageState extends State<RegionsPage> {
                                     });
                                   }
                                 : null,
-                            child: const Text('Tamamla / Завершить', style: TextStyle(color: Colors.white, fontSize: 13), textAlign: TextAlign.center),
+                            child: const Text('Tamamla / Завершить', style: TextStyle(fontSize: 13), textAlign: TextAlign.center),
                           ),
                         ),
                       ],
@@ -558,8 +766,34 @@ class _RegionsPageState extends State<RegionsPage> {
               ),
             ),
           ),
-
       ],
+    );
+  }
+
+  Widget _buildLayerToggleBtn({
+    required IconData icon,
+    required String tooltip,
+    required int index,
+  }) {
+    final active = _selectedMapLayer == index;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () => setState(() => _selectedMapLayer = index),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFF5B21B6) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: active ? Colors.white : const Color(0xFF64748B),
+          ),
+        ),
+      ),
     );
   }
 

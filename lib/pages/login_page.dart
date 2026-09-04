@@ -438,6 +438,18 @@ class _LoginPageState extends State<LoginPage> {
 
   void _openMapSelectionDialog(String Function(String) t) {
     LatLng tempLocation = LatLng(_latitude, _longitude);
+    int selectedLayer = 0;
+    final MapController dialogMapController = MapController();
+
+    final List<Map<String, dynamic>> cities = [
+      {'name': 'Aşgabat', 'pos': const LatLng(37.96, 58.326)},
+      {'name': 'Balkanabat', 'pos': const LatLng(39.5108, 54.3671)},
+      {'name': 'Türkmenbaşy', 'pos': const LatLng(40.0222, 52.9553)},
+      {'name': 'Mary', 'pos': const LatLng(37.5997, 61.8317)},
+      {'name': 'Türkmenabat', 'pos': const LatLng(39.0733, 63.5786)},
+      {'name': 'Daşoguz', 'pos': const LatLng(41.8363, 59.9666)},
+    ];
+
     showDialog(
       context: context,
       builder: (context) {
@@ -451,9 +463,12 @@ class _LoginPageState extends State<LoginPage> {
                 child: Stack(
                   children: [
                     FlutterMap(
+                      mapController: dialogMapController,
                       options: MapOptions(
                         initialCenter: tempLocation,
                         initialZoom: 15.0,
+                        minZoom: 4.0,
+                        maxZoom: 19.0,
                         onTap: (tapPosition, point) {
                           setStateDialog(() {
                             tempLocation = point;
@@ -461,60 +476,222 @@ class _LoginPageState extends State<LoginPage> {
                         },
                       ),
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                          subdomains: const ['a', 'b', 'c', 'd'],
-                          userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                          maxZoom: 20,
-                        ),
+                        if (selectedLayer == 0)
+                          TileLayer(
+                            urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                            subdomains: const ['a', 'b', 'c', 'd'],
+                            userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                            maxZoom: 20,
+                          )
+                        else
+                          TileLayer(
+                            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                            userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                            maxZoom: 19,
+                          ),
                         MarkerLayer(
                           markers: [
                             Marker(
                               point: tempLocation,
-                              width: 50,
-                              height: 50,
+                              width: 60,
+                              height: 60,
                               alignment: Alignment.topCenter,
-                              child: const Icon(Icons.location_pin, color: Color(0xFF5B21B6), size: 42),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF5B21B6),
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF5B21B6).withValues(alpha: 0.4),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 22),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ],
                     ),
+
+                    // Top Bar (Close Button & Title)
                     Positioned(
                       top: 40,
                       left: 16,
-                      child: CircleAvatar(
-                        backgroundColor: Colors.white,
-                        child: IconButton(
-                          icon: const Icon(Icons.close, color: Colors.black),
-                          onPressed: () => Navigator.pop(context),
+                      right: 16,
+                      child: Row(
+                        children: [
+                          Material(
+                            shape: const CircleBorder(),
+                            color: Colors.white,
+                            elevation: 3,
+                            child: IconButton(
+                              icon: const Icon(Icons.close, color: Color(0xFF0F172A)),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Text(
+                                'Kartadan dükanyňyzyň nokadyny saýlaň',
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0F172A)),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // City Chips
+                    Positioned(
+                      top: 96,
+                      left: 16,
+                      right: 16,
+                      child: SizedBox(
+                        height: 34,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: cities.length,
+                          separatorBuilder: (ctx, i) => const SizedBox(width: 6),
+                          itemBuilder: (ctx, i) {
+                            final c = cities[i];
+                            return Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              elevation: 2,
+                              child: InkWell(
+                                onTap: () {
+                                  final p = c['pos'] as LatLng;
+                                  dialogMapController.move(p, 14.0);
+                                  setStateDialog(() {
+                                    tempLocation = p;
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.location_city_rounded, size: 12, color: Color(0xFF5B21B6)),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        c['name'] as String,
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
+
+                    // Bottom Confirm Card
                     Positioned(
-                      bottom: 40,
-                      left: 20,
-                      right: 20,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF5D3EBC),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                      bottom: 30,
+                      left: 16,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _latitude = tempLocation.latitude;
-                            _longitude = tempLocation.longitude;
-                          });
-                          Navigator.pop(context);
-                        },
-                        child: Text(t('login_map_button'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEDE9FE),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(Icons.pin_drop_rounded, color: Color(0xFF5B21B6), size: 20),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Saýlanan Koordinata',
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${tempLocation.latitude.toStringAsFixed(5)}, ${tempLocation.longitude.toStringAsFixed(5)}',
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                              label: const Text(
+                                'Bu Ýeri Tassykla',
+                                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF5B21B6),
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(double.infinity, 48),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _latitude = tempLocation.latitude;
+                                  _longitude = tempLocation.longitude;
+                                });
+                                Navigator.pop(context);
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             );
-          }
+          },
         );
       },
     );
@@ -526,145 +703,241 @@ class _LoginPageState extends State<LoginPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            t('login_shop_info'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+          const Text(
+            'Restoran maglumatlary',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 22,
+              color: Color(0xFF0F172A),
+              letterSpacing: -0.5,
+            ),
           ),
           const SizedBox(height: 4),
-          Text(
-            t('login_shop_info_desc'),
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          const Text(
+            'Haýyş, restoran maglumatlaryny doly giriziň.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // Restoran Adi
-          TextFormField(
+          // 1. Restoran Ady
+          _buildFormInputField(
+            label: 'Restoran ady *',
             controller: _nameController,
-            decoration: InputDecoration(
-              labelText: t('login_restaurant_name'),
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
+            icon: Icons.storefront_outlined,
+            hint: 'Meselem: Lezzet Kafe',
             validator: (v) => v == null || v.isEmpty ? 'Lütfen restoran adını girin' : null,
           ),
           const SizedBox(height: 12),
 
-          // Sahip Adi Soyadi
-          TextFormField(
+          // 2. Eyesinin Ady Familiyasy
+          _buildFormInputField(
+            label: 'Eýesiniň ady familiýasy',
             controller: _ownerController,
-            decoration: InputDecoration(
-              labelText: t('login_owner_name'),
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
+            icon: Icons.person_outline_rounded,
+            hint: 'Meselem: Aman Amanow',
           ),
           const SizedBox(height: 12),
 
-          // Adres
-          TextFormField(
+          // 3. Doly Salgy
+          _buildFormInputField(
+            label: 'Doly salgyny gir *',
             controller: _addressController,
+            icon: Icons.edit_location_alt_outlined,
+            hint: 'Köçe, jaý belgisi, etrap',
             maxLines: 2,
-            decoration: InputDecoration(
-              labelText: t('login_full_address'),
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
             validator: (v) => v == null || v.isEmpty ? 'Lütfen adres girin' : null,
           ),
           const SizedBox(height: 12),
 
-          // Vergi Numarasi
-          TextFormField(
+          // 4. Salgyt Belgisi
+          _buildFormInputField(
+            label: 'Salgyt belgisi (Patent / ÝG)',
             controller: _taxController,
-            decoration: InputDecoration(
-              labelText: t('login_tax_number'),
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
+            icon: Icons.badge_outlined,
+            hint: 'Patent / Şahadatnama belgisi',
           ),
           const SizedBox(height: 12),
 
-
-
-          // Bölge
-          DropdownButtonFormField<String>(
-            value: _region,
-            decoration: InputDecoration(
-              labelText: t('login_region'),
-              border: const OutlineInputBorder(),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          // 5. Şäher / Welaýat Dropdown
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            items: const [
-              DropdownMenuItem(value: 'Aşgabat', child: Text('Aşgabat')),
-              DropdownMenuItem(value: 'Ahal', child: Text('Ahal')),
-              DropdownMenuItem(value: 'Balkan', child: Text('Balkan')),
-              DropdownMenuItem(value: 'Mary', child: Text('Mary')),
-              DropdownMenuItem(value: 'Lebap', child: Text('Lebap')),
-              DropdownMenuItem(value: 'Daşoguz', child: Text('Daşoguz')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  _region = val;
-                });
-              }
-            },
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Ýerleşýän zolagyňyz (Şäher) *',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _region,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Aşgabat', child: Text('Aşgabat')),
+                      DropdownMenuItem(value: 'Ahal', child: Text('Ahal')),
+                      DropdownMenuItem(value: 'Balkan', child: Text('Balkan (Balkanabat / Türkmenbaşy)')),
+                      DropdownMenuItem(value: 'Mary', child: Text('Mary')),
+                      DropdownMenuItem(value: 'Lebap', child: Text('Lebap (Türkmenabat)')),
+                      DropdownMenuItem(value: 'Daşoguz', child: Text('Daşoguz')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _region = val;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
 
-          // Haritadan konum seçme
-          Text(
-            t('login_map_select'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () => _openMapSelectionDialog(t),
-            child: Container(
-              height: 250,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade400),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: AbsorbPointer(
-                child: FlutterMap(
-                  options: MapOptions(
-                    initialCenter: LatLng(_latitude, _longitude),
-                    initialZoom: 13.0,
-                  ),
+          // 6. Modern Interactive Map Preview Card
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    TileLayer(
-                      urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                      subdomains: const ['a', 'b', 'c', 'd'],
-                      userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                      maxZoom: 20,
-                    ),
-                    MarkerLayer(
-                      markers: [
-                        Marker(
-                          point: LatLng(_latitude, _longitude),
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.topCenter,
-                          child: const Icon(
-                            Icons.location_pin,
-                            color: Color(0xFF5B21B6),
-                            size: 38,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(8),
                           ),
+                          child: const Icon(Icons.map_rounded, color: Color(0xFF5B21B6), size: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Kartadan ýeriňizi saýlaň *',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0F172A)),
                         ),
                       ],
                     ),
+                    InkWell(
+                      onTap: () => _openMapSelectionDialog(t),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F3FF),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFDDD6FE)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.touch_app_rounded, size: 12, color: Color(0xFF5B21B6)),
+                            SizedBox(width: 4),
+                            Text('Üýtget', style: TextStyle(color: Color(0xFF5B21B6), fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4.0),
-            child: Text(
-              '${t('login_location')}${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 10),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => _openMapSelectionDialog(t),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(
+                      height: 170,
+                      child: Stack(
+                        children: [
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(_latitude, _longitude),
+                              initialZoom: 14.5,
+                              interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                                subdomains: const ['a', 'b', 'c', 'd'],
+                                userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                                maxZoom: 20,
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: LatLng(_latitude, _longitude),
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.topCenter,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF5B21B6),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF5B21B6).withValues(alpha: 0.4),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 18),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          Positioned(
+                            bottom: 8,
+                            left: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 20),
@@ -676,33 +949,94 @@ class _LoginPageState extends State<LoginPage> {
                 child: OutlinedButton(
                   onPressed: () => setState(() => _step = 'phone'),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    foregroundColor: const Color(0xFF0F172A),
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: Text(t('login_back'), style: const TextStyle(color: Colors.black87)),
+                  child: const Text('Yza gaýt', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleShopSubmit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5D3EBC),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
+                flex: 2,
+                child: ElevatedButton.icon(
+                  icon: _isLoading
                       ? const SizedBox(
-                          width: 20,
-                          height: 20,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : Text(t('login_save_enter'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      : const Icon(Icons.check_circle_rounded, size: 18),
+                  label: const Text(
+                    'Ýatda sakla we gir',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5B21B6),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  onPressed: _isLoading ? null : _handleShopSubmit,
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormInputField({
+    required String label,
+    required TextEditingController controller,
+    required IconData icon,
+    String? hint,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          TextFormField(
+            controller: controller,
+            maxLines: maxLines,
+            validator: validator,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0F172A),
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: hint,
+              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              border: InputBorder.none,
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Icon(icon, size: 18, color: const Color(0xFF64748B)),
+              ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            ),
           ),
         ],
       ),

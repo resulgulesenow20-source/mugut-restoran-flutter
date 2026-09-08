@@ -123,6 +123,7 @@ class OrderModel {
   final Timestamp? timestamp;
   final double? latitude;
   final double? longitude;
+  final List<dynamic>? rawItems;
 
   OrderModel({
     required this.id,
@@ -142,7 +143,42 @@ class OrderModel {
     this.timestamp,
     this.latitude,
     this.longitude,
+    this.rawItems,
   });
+
+  List<OrderItemModel> get itemsList {
+    if (rawItems != null && rawItems!.isNotEmpty) {
+      return rawItems!.map((it) {
+        if (it is Map) {
+          return OrderItemModel(
+            name: it['name']?.toString() ?? it['title']?.toString() ?? 'Ürün',
+            count: int.tryParse(it['count']?.toString() ?? it['quantity']?.toString() ?? it['adet']?.toString() ?? '1') ?? 1,
+            price: double.tryParse(it['price']?.toString() ?? it['total']?.toString() ?? '0') ?? 0.0,
+            note: it['note']?.toString() ?? it['notes']?.toString(),
+          );
+        }
+        return OrderItemModel(name: it.toString());
+      }).toList();
+    }
+
+    if (summary.isNotEmpty && summary != "Ürün detayı bulunmuyor") {
+      final parts = summary.split(RegExp(r'[,;\n]'));
+      final list = parts.map((p) {
+        final trimmed = p.trim();
+        final match = RegExp(r'^(\d+)\s*x\s*(.*)$', caseSensitive: false).firstMatch(trimmed);
+        if (match != null) {
+          final count = int.tryParse(match.group(1) ?? '1') ?? 1;
+          final name = match.group(2)?.trim() ?? trimmed;
+          return OrderItemModel(name: name, count: count);
+        }
+        return OrderItemModel(name: trimmed, count: 1);
+      }).where((item) => item.name.isNotEmpty).toList();
+
+      if (list.isNotEmpty) return list;
+    }
+
+    return [OrderItemModel(name: summary, count: 1)];
+  }
 
   factory OrderModel.fromMap(Map<String, dynamic> map, String docId) {
     String currentStatus = (map['status'] ?? 'yeni').toString().toLowerCase();
@@ -185,8 +221,23 @@ class OrderModel {
       status: map['status']?.toString() ?? (computedType == 'new' ? 'Onay Bekliyor' : computedType),
       courierName: map['courier_name']?.toString(),
       timestamp: map['createdAt'] as Timestamp?,
+      rawItems: map['items'] is List ? (map['items'] as List) : (map['order_items'] is List ? (map['order_items'] as List) : null),
     );
   }
+}
+
+class OrderItemModel {
+  final String name;
+  final int count;
+  final double price;
+  final String? note;
+
+  const OrderItemModel({
+    required this.name,
+    this.count = 1,
+    this.price = 0.0,
+    this.note,
+  });
 }
 
 class MenuItemModel {

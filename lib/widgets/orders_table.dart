@@ -135,7 +135,7 @@ class OrdersTableWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('${order.total} TL', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text('${order.total} TMT', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 2),
                     _buildPaymentPill(order.payment),
                   ],
@@ -197,151 +197,178 @@ class OrdersTableWidget extends StatelessWidget {
   }
 
   Widget _buildMobileCards(BuildContext context) {
-    return ListView.builder(
+    return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: orders.length,
+      separatorBuilder: (_, index) => const SizedBox(height: 10),
       itemBuilder: (ctx, idx) {
         final order = orders[idx];
         final isNew = order.status.toLowerCase().contains('yeni') || order.status.toLowerCase().contains('onay');
-        
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: isNew ? const BorderSide(color: Color(0xFF5D3EBC), width: 1.5) : BorderSide.none,
-          ),
+
+        Color statusAccent = const Color(0xFF6B7280);
+        final s = order.status.toLowerCase();
+        if (s.contains('yeni') || s.contains('onay bekliyor')) {
+          statusAccent = const Color(0xFF7C3AED);
+        } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor')) {
+          statusAccent = const Color(0xFF2563EB);
+        } else if (s.contains('yolda') || s.contains('way')) {
+          statusAccent = const Color(0xFFD97706);
+        } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam')) {
+          statusAccent = const Color(0xFF16A34A);
+        } else if (s.contains('iptal') || s.contains('cancel') || s.contains('red')) {
+          statusAccent = const Color(0xFFDC2626);
+        }
+
+        return Material(
           color: Colors.white,
-          elevation: isNew ? 4 : 1,
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Top Header Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '#${order.id.length > 4 ? order.id.substring(order.id.length - 4) : order.id}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+          borderRadius: BorderRadius.circular(12),
+          elevation: isNew ? 2 : 0.5,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _showOrderDetailsDialog(context, order),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isNew ? const Color(0xFF5D3EBC) : Colors.grey.shade200,
+                  width: isNew ? 1.5 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Left status accent stripe
+                      Container(
+                        width: 5,
+                        color: statusAccent,
+                      ),
+                      // Card Content
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Top Row: ID + Status Badge + Price
+                              Row(
+                                children: [
+                                  Text(
+                                    '#${order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  _buildStatusPill(order.status),
+                                  const Spacer(),
+                                  Text(
+                                    '${order.total} TMT',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 15,
+                                      color: Color(0xFF2B0F6B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+
+                              // Middle Row: Customer name and order summary snippet
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: RichText(
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      text: TextSpan(
+                                        style: const TextStyle(fontSize: 13, color: Colors.black87),
+                                        children: [
+                                          TextSpan(
+                                            text: order.customer,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                          ),
+                                          const TextSpan(text: ' • '),
+                                          TextSpan(
+                                            text: order.summary,
+                                            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+
+                              // Bottom Row: Time, Payment pill, Courier tag, and "Detay ›" indicator
+                              Row(
+                                children: [
+                                  Icon(Icons.access_time_rounded, size: 12, color: Colors.grey.shade500),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    order.time,
+                                    style: TextStyle(color: Colors.grey.shade600, fontSize: 11.5, fontWeight: FontWeight.w500),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildPaymentPill(order.payment),
+                                  if (order.courierName != null && order.courierName!.isNotEmpty) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.purple.shade50,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.directions_bike_rounded, size: 11, color: Colors.purple.shade700),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            order.courierName!,
+                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.purple.shade700),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  const Spacer(),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: const [
+                                      Text(
+                                        'Detay',
+                                        style: TextStyle(
+                                          color: Color(0xFF5D3EBC),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 10,
+                                        color: Color(0xFF5D3EBC),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        _buildStatusPill(order.status),
-                      ],
-                    ),
-                    _buildPaymentPill(order.payment),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Customer Info Row
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF5D3EBC),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        order.platform.isNotEmpty ? order.platform[0] : 'M',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(order.customer, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          Text(order.platform, style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      '${order.total} TL',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF5D3EBC)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Summary Bubble
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Text(
-                    order.summary,
-                    style: const TextStyle(fontSize: 13, color: Colors.black87),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Meta Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.access_time, size: 12, color: Colors.grey.shade500),
-                        const SizedBox(width: 4),
-                        Text(order.time, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Icon(Icons.phone_iphone, size: 12, color: Colors.grey.shade500),
-                        const SizedBox(width: 4),
-                        Text(order.contact, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Action Grid buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.visibility, size: 14),
-                        label: const Text('Detay'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () => _showOrderDetailsDialog(context, order),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: _buildActionButton(context, order, isMobile: true),
-                    ),
-                    if (order.type != 'delivered' && order.type != 'cancelled') ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.red),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.red.shade50,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.all(10),
-                        ),
-                        onPressed: () => _confirmRejectOrder(context, order),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -523,7 +550,7 @@ class OrdersTableWidget extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${order.customer} (${order.total} TL) siparişini hangi kurye teslim edecek?',
+              '${order.customer} (${order.total} TMT) siparişini hangi kurye teslim edecek?',
               style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 16),
@@ -562,7 +589,7 @@ class OrdersTableWidget extends StatelessWidget {
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ],
         ),
         actions: [
@@ -576,206 +603,656 @@ class OrdersTableWidget extends StatelessWidget {
   }
 
   void _showOrderDetailsDialog(BuildContext context, OrderModel order) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24.0),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final isMobile = MediaQuery.of(context).size.width < 650;
+    if (isMobile) {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => _OrderDetailsModal(
+          order: order,
+          onAction: onAction,
+          onSelectCourier: (o) => _showCourierSelectDialog(context, o),
+          onReject: (o) => _confirmRejectOrder(context, o),
+          isMobile: true,
+        ),
+      );
+    } else {
+      showDialog(
+        context: context,
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540, maxHeight: 750),
+            child: _OrderDetailsModal(
+              order: order,
+              onAction: onAction,
+              onSelectCourier: (o) => _showCourierSelectDialog(context, o),
+              onReject: (o) => _confirmRejectOrder(context, o),
+              isMobile: false,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+class _OrderDetailsModal extends StatelessWidget {
+  final OrderModel order;
+  final Function(String orderId, String action, {String? courierName}) onAction;
+  final Function(OrderModel order) onSelectCourier;
+  final Function(OrderModel order) onReject;
+  final bool isMobile;
+
+  const _OrderDetailsModal({
+    required this.order,
+    required this.onAction,
+    required this.onSelectCourier,
+    required this.onReject,
+    required this.isMobile,
+  });
+
+  Future<void> _makeCall(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    if (clean.isEmpty) return;
+    final uri = Uri.parse('tel:$clean');
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final containerRadius = isMobile
+        ? const BorderRadius.vertical(top: Radius.circular(20))
+        : BorderRadius.circular(16);
+
+    return Container(
+      height: isMobile ? MediaQuery.of(context).size.height * 0.88 : null,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: containerRadius,
+      ),
+      child: Column(
+        mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          if (isMobile) ...[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(top: 10, bottom: 4),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
+
+          // Top Header Row
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Sipariş Detayı', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const Divider(),
-                const SizedBox(height: 12),
-
-                // Info Grid
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildDetailField(Icons.person, 'Müşteri', order.customer),
-                    ),
-                    Expanded(
-                      child: _buildDetailField(Icons.phone, 'İletişim', order.contact),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildDetailField(Icons.credit_card, 'Ödeme Yöntemi', order.payment),
-                    ),
-                    Expanded(
-                      child: _buildDetailField(Icons.access_time, 'Sipariş Zamanı', order.time),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Address field
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.blue.shade100),
-                  ),
+                Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.location_on, color: Colors.blue),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'TESLİMAT ADRESİ',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              order.address.isNotEmpty ? order.address : 'Adres bilgisi bulunamadı',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
-                            ),
-                          ],
+                      const Text(
+                        'Sipariş Detayı',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1E293B)),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1EDFC),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '#${order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id}',
+                          style: const TextStyle(
+                            color: Color(0xFF5D3EBC),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (order.latitude != null && order.longitude != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      height: 160,
-                      width: double.infinity,
-                      child: FlutterMap(
-                        options: MapOptions(
-                          initialCenter: LatLng(order.latitude!, order.longitude!),
-                          initialZoom: 15.5,
-                          interactionOptions: const InteractionOptions(
-                            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                          ),
-                        ),
-                        children: [
-                          TileLayer(
-                            urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                            subdomains: const ['a', 'b', 'c', 'd'],
-                            userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                            maxZoom: 20,
-                          ),
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: LatLng(order.latitude!, order.longitude!),
-                                width: 50,
-                                height: 50,
-                                alignment: Alignment.topCenter,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEF4444),
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.red.withValues(alpha: 0.4),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Icon(Icons.person_pin_circle_rounded, color: Colors.white, size: 20),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-
-                // Summary
-                const Text(
-                  'Sipariş İçeriği',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Text('1x', style: TextStyle(color: Color(0xFF5D3EBC), fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 8),
-                          Text(order.summary, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      Text('${order.total} TL', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Footer totals
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Genel Toplam', style: TextStyle(fontWeight: FontWeight.bold)),
-                    Text(
-                      '${order.total} TL',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF5D3EBC)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5D3EBC),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text('Kapat', style: TextStyle(fontWeight: FontWeight.bold)),
+                _buildStatusBadge(order.status),
+                const SizedBox(width: 4),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.grey),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-        ),
+          const Divider(height: 1),
+
+          // Scrollable Body Content
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Customer & Phone Row
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: const Color(0xFF2B0F6B),
+                          child: Text(
+                            order.customer.isNotEmpty ? order.customer[0].toUpperCase() : 'M',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                order.customer,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF0F172A)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                order.contact.isNotEmpty ? order.contact : 'Telefon girilmemiş',
+                                style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (order.contact.isNotEmpty && order.contact != '-') ...[
+                          ElevatedButton.icon(
+                            onPressed: () => _makeCall(order.contact),
+                            icon: const Icon(Icons.phone_rounded, size: 14),
+                            label: const Text('Ara', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF16A34A),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              elevation: 0,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 2. Delivery Address & Map Box
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.location_on_rounded, color: Color(0xFFDC2626), size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'TESLİMAT ADRESİ',
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 0.5),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    order.address.isNotEmpty ? order.address : 'Adres bilgisi belirtilmemiş',
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (order.latitude != null && order.longitude != null) ...[
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox(
+                              height: 140,
+                              width: double.infinity,
+                              child: FlutterMap(
+                                options: MapOptions(
+                                  initialCenter: LatLng(order.latitude!, order.longitude!),
+                                  initialZoom: 15.5,
+                                  interactionOptions: const InteractionOptions(
+                                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                                  ),
+                                ),
+                                children: [
+                                  TileLayer(
+                                    urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                                    subdomains: const ['a', 'b', 'c', 'd'],
+                                    userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
+                                    maxZoom: 20,
+                                  ),
+                                  MarkerLayer(
+                                    markers: [
+                                      Marker(
+                                        point: LatLng(order.latitude!, order.longitude!),
+                                        width: 44,
+                                        height: 44,
+                                        alignment: Alignment.topCenter,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEF4444),
+                                            shape: BoxShape.circle,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.red.withValues(alpha: 0.4),
+                                                blurRadius: 8,
+                                                offset: const Offset(0, 3),
+                                              ),
+                                            ],
+                                          ),
+                                          child: const Icon(Icons.person_pin_circle_rounded, color: Colors.white, size: 20),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 3. Metadata Grid
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: buildDetailField(Icons.access_time_rounded, 'SİPARİŞ ZAMANI', order.time)),
+                            Expanded(child: buildDetailField(Icons.credit_card_rounded, 'ÖDEME TÜRÜ', order.payment)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(child: buildDetailField(Icons.storefront_rounded, 'PLATFORM', order.platform)),
+                            Expanded(
+                              child: buildDetailField(
+                                Icons.directions_bike_rounded,
+                                'KURYE',
+                                order.courierName?.isNotEmpty == true ? order.courierName! : 'Henüz atanmadı',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 4. Itemized Order Content (Sipariş İçeriği - Detaylar Sıralı)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Sipariş İçeriği',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF0F172A)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F0FB),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${order.itemsList.length} Çeşit Ürün',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF5D3EBC)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: order.itemsList.length,
+                      separatorBuilder: (_, index) => Divider(height: 1, color: Colors.grey.shade100),
+                      itemBuilder: (ctx, i) {
+                        final item = order.itemsList[i];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1EDFC),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '${item.count}x',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    color: Color(0xFF2B0F6B),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.name,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Color(0xFF1E293B)),
+                                    ),
+                                    if (item.note != null && item.note!.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Not: ${item.note}',
+                                        style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: Colors.amber.shade900),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (item.price > 0)
+                                Text(
+                                  '${(item.price * item.count).toStringAsFixed(2)} TMT',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 5. Total Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAF8FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE6DCF8)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Genel Toplam',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              order.payment,
+                              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${order.total} TMT',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 20,
+                            color: Color(0xFF2B0F6B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Sticky Bottom Action Bar
+          Container(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, isMobile ? 24 : 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Colors.grey.shade200)),
+            ),
+            child: _buildActionButtons(context),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildDetailField(IconData icon, String label, String value) {
+  Widget _buildStatusBadge(String status) {
+    final s = status.toLowerCase();
+    String label = 'Tamamlandı';
+    Color bg = Colors.green.shade50;
+    Color fg = Colors.green.shade700;
+
+    if (s.contains('yeni') || s.contains('onay')) {
+      label = s.contains('onay') ? 'Onay Bekliyor' : 'Yeni';
+      bg = Colors.deepPurple.shade50;
+      fg = Colors.deepPurple.shade700;
+    } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor')) {
+      label = 'Hazırlanıyor';
+      bg = Colors.blue.shade50;
+      fg = Colors.blue.shade700;
+    } else if (s.contains('yolda') || s.contains('way')) {
+      label = 'Yolda';
+      bg = Colors.orange.shade50;
+      fg = Colors.orange.shade800;
+    } else if (s.contains('iptal') || s.contains('cancel') || s.contains('red')) {
+      label = 'İptal Edildi';
+      bg = Colors.red.shade50;
+      fg = Colors.red.shade700;
+    } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam')) {
+      label = 'Teslim Edildi';
+      bg = Colors.green.shade50;
+      fg = Colors.green.shade700;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 11),
+      ),
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    if (order.type == 'delivered') {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.green.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.green.shade200),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.check_circle_rounded, color: Colors.green, size: 18),
+            SizedBox(width: 8),
+            Text(
+              'Bu sipariş başarıyla teslim edildi',
+              style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (order.type == 'cancelled') {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.red.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.red.shade200),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.cancel_rounded, color: Colors.red, size: 18),
+            SizedBox(width: 8),
+            Text(
+              'Bu sipariş iptal edildi',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (order.type == 'new') {
+      return Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.check_circle_rounded, size: 18),
+              label: const Text('Siparişi Onayla', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2B0F6B),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                onAction(order.firestoreId, 'accept');
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.close_rounded, size: 18, color: Colors.red),
+              label: const Text('Reddet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: Colors.red.shade300),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                onReject(order);
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (order.type == 'ready') {
+      return Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.directions_bike_rounded, size: 18),
+              label: const Text('Kuryeye Ver / Yola Çıkar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                onSelectCourier(order);
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (order.type == 'on-way') {
+      return Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+              label: const Text('Teslim Edildi Olarak İşaretle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                onAction(order.firestoreId, 'accept');
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ElevatedButton(
+      onPressed: () => Navigator.pop(context),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2B0F6B),
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      child: const Text('Kapat', style: TextStyle(fontWeight: FontWeight.bold)),
+    );
+  }
+
+  static Widget buildDetailField(IconData icon, String label, String value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -787,7 +1264,7 @@ class OrdersTableWidget extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
               const SizedBox(height: 2),
               Text(

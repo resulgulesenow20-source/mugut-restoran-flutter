@@ -477,7 +477,7 @@ class _MenuPageState extends State<MenuPage> {
                   runSpacing: 4,
                   children: [
                     Text(
-                      '${item.price.toStringAsFixed(2)} TL',
+                      '${item.price.toStringAsFixed(2)} TMT',
                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF5D3EBC)),
                     ),
                     // Stock toggle

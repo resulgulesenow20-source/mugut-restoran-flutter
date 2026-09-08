@@ -54,14 +54,14 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'MUGUT RESTORAN',
+        title: 'mugtgelsin Restoran',
         debugShowCheckedModeBanner: false,
         scrollBehavior: const AppScrollBehavior(),
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF5D3EBC),
-            primary: const Color(0xFF5D3EBC),
+            seedColor: const Color(0xFF2B0F6B),
+            primary: const Color(0xFF2B0F6B),
           ),
           appBarTheme: const AppBarTheme(
             backgroundColor: Colors.white,

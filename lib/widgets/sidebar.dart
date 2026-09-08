@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../translations/translations.dart';
+import 'brand_logo.dart';
 
 class AppSidebar extends StatelessWidget {
   final bool isDrawer;
@@ -39,7 +40,7 @@ class AppSidebar extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20.0),
             decoration: const BoxDecoration(
-              color: Color(0xFF5D3EBC),
+              color: Color(0xFF2B0F6B),
             ),
             child: Column(
               children: [
@@ -47,15 +48,12 @@ class AppSidebar extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 24,
-                      backgroundColor: Colors.white,
-                      backgroundImage: shop?.logoUrl != null && shop!.logoUrl.isNotEmpty
-                          ? NetworkImage(shop.logoUrl)
+                      backgroundColor: Colors.white.withValues(alpha: 0.12),
+                      backgroundImage: (shop?.logoUrl.isNotEmpty == true)
+                          ? NetworkImage(shop!.logoUrl)
                           : null,
-                      child: shop?.logoUrl == null || shop!.logoUrl.isEmpty
-                          ? const Text(
-                              'MG',
-                              style: TextStyle(color: Color(0xFF5D3EBC), fontWeight: FontWeight.bold),
-                            )
+                      child: (shop?.logoUrl.isNotEmpty != true)
+                          ? const Icon(Icons.storefront_rounded, color: Color(0xFFFFD500), size: 24)
                           : null,
                     ),
                     const SizedBox(width: 12),
@@ -63,12 +61,13 @@ class AppSidebar extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Mugyt gelsin',
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          const MugtGelsinLogo(
+                            fontSize: 18,
+                            inPill: false,
+                            onDark: true,
+                            showRestoranBadge: true,
                           ),
+                          const SizedBox(height: 3),
                           Text(
                             shop?.ownerName ?? 'Yönetici',
                             style: const TextStyle(color: Colors.white70, fontSize: 12),

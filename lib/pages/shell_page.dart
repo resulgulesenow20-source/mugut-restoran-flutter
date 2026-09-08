@@ -15,6 +15,7 @@ import 'regions_page.dart';
 import 'reviews_page.dart';
 import 'history_page.dart';
 import 'campaigns_page.dart';
+import '../widgets/brand_logo.dart';
 
 class ShellPage extends StatelessWidget {
   const ShellPage({super.key});
@@ -144,40 +145,10 @@ class ShellPage extends StatelessWidget {
               onPressed: () => Scaffold.of(ctx).openDrawer(),
             ),
           ),
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(width: 4, height: 4, decoration: const BoxDecoration(color: Color(0xFFF59E0B), shape: BoxShape.circle)),
-                  const SizedBox(height: 2),
-                  Container(width: 4, height: 4, decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle)),
-                  const SizedBox(height: 2),
-                  Container(width: 4, height: 4, decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle)),
-                ],
-              ),
-              const SizedBox(width: 4),
-              const Text(
-                'm',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF7C3AED),
-                  letterSpacing: -1,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Text(
-                'Mugut gelsin',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1E1B4B),
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ],
+          title: const MugtGelsinLogo(
+            fontSize: 16,
+            inPill: true,
+            showRestoranBadge: true,
           ),
           centerTitle: true,
           actions: [
@@ -206,10 +177,13 @@ class ShellPage extends StatelessWidget {
               padding: const EdgeInsets.only(right: 12.0),
               child: CircleAvatar(
                 radius: 16,
-                backgroundColor: const Color(0xFFEDE9FE),
+                backgroundColor: const Color(0xFF2B0F6B),
                 backgroundImage: (shop?.logoUrl.isNotEmpty == true)
                     ? NetworkImage(shop!.logoUrl)
-                    : const NetworkImage('https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'),
+                    : null,
+                child: (shop?.logoUrl.isNotEmpty == true)
+                    ? null
+                    : const Icon(Icons.storefront_rounded, color: Color(0xFFFFD500), size: 18),
               ),
             ),
           ],

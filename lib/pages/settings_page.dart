@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
+import '../widgets/brand_logo.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -45,8 +46,8 @@ class _SettingsPageState extends State<SettingsPage> {
     _nameController = TextEditingController(text: shop?.restaurantName.isNotEmpty == true ? shop!.restaurantName : 'lezzet kafe');
     _cuisineController = TextEditingController(text: shop?.cuisineType.isNotEmpty == true ? shop!.cuisineType : 'Kafe ve restoran');
     _phoneController = TextEditingController(text: shop?.phone.isNotEmpty == true ? shop!.phone : '+90 555 123 45 67');
-    _instagramController = TextEditingController(text: '@mugutgelsin');
-    _websiteController = TextEditingController(text: 'www.mugutgelsin.com');
+    _instagramController = TextEditingController(text: '@mugtgelsin');
+    _websiteController = TextEditingController(text: 'www.mugtgelsin.com');
     _addressController = TextEditingController(text: shop?.address.isNotEmpty == true ? shop!.address : 'Atatürk Cad. No:12, 06500 Çankaya / Ankara');
     _minOrderController = TextEditingController(text: (shop?.minOrderAmount ?? 50.0).toInt().toString());
 
@@ -878,8 +879,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const SizedBox(height: 32),
               const Center(
+                child: MugtGelsinLogo(
+                  fontSize: 15,
+                  inPill: true,
+                  showRestoranBadge: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Center(
                 child: Text(
-                  'Mugut Restoran Panel - v1.2.0',
+                  'v1.2.0',
                   style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
                 ),
               ),

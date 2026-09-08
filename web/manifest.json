@@ -1,11 +1,11 @@
 {
-    "name": "mugut_restoran_flutter",
-    "short_name": "mugut_restoran_flutter",
+    "name": "mugtgelsin Restoran",
+    "short_name": "mugtgelsin",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#2B0F6B",
+    "theme_color": "#2B0F6B",
+    "description": "mugtgelsin Restoran Paneli",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

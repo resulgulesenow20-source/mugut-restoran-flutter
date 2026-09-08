@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../translations/translations.dart';
+import '../widgets/brand_logo.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -210,17 +211,10 @@ class _LoginPageState extends State<LoginPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     // Small Logo Icon
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEBE6F8),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.restaurant_menu,
-                        color: Color(0xFF5D3EBC),
-                        size: 24,
-                      ),
+                    const MugtGelsinLogo(
+                      fontSize: 13,
+                      inPill: true,
+                      showRestoranBadge: true,
                     ),
                     // Language buttons
                     Row(
@@ -264,9 +258,9 @@ class _LoginPageState extends State<LoginPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF5D3EBC) : Colors.grey.shade100,
+          color: active ? const Color(0xFF2B0F6B) : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: active ? const Color(0xFF5D3EBC) : Colors.grey.shade300),
+          border: Border.all(color: active ? const Color(0xFF2B0F6B) : Colors.grey.shade300),
         ),
         child: Text(
           label,
@@ -292,13 +286,13 @@ class _LoginPageState extends State<LoginPage> {
               width: 80,
               height: 80,
               child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF5D3EBC).withOpacity(0.3)),
+                valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF2B0F6B).withOpacity(0.3)),
                 strokeWidth: 2,
               ),
             ),
             const Icon(
               Icons.security,
-              color: Color(0xFF5D3EBC),
+              color: Color(0xFF2B0F6B),
               size: 40,
             ),
           ],
@@ -306,7 +300,7 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: 24),
         Text(
           t('waiting_approval'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF5D3EBC)),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF2B0F6B)),
         ),
         const SizedBox(height: 16),
         Text(
@@ -324,7 +318,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)),
             ),
             const SizedBox(width: 12),
             Text(
@@ -353,15 +347,20 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          t('login_title'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 28, letterSpacing: 1.5, color: Color(0xFF5D3EBC)),
+        Center(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 20),
+            child: const MugtGelsinLogo(
+              fontSize: 28,
+              inPill: true,
+              showRestoranBadge: true,
+            ),
+          ),
         ),
         Text(
           t('login_subtitle'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+          style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 32),
 
@@ -525,7 +524,7 @@ class _LoginPageState extends State<LoginPage> {
         ElevatedButton(
           onPressed: _isLoading ? null : _handleLogin,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF5D3EBC),
+            backgroundColor: const Color(0xFF2B0F6B),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

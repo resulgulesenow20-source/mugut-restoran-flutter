@@ -179,7 +179,7 @@ class OrderModel {
       longitude: map['longitude'] != null ? double.tryParse(map['longitude'].toString()) : null,
       total: map['total']?.toString() ?? map['price']?.toString() ?? map['total_price']?.toString() ?? "0.00",
       payment: map['payment']?.toString() ?? map['payment_type']?.toString() ?? map['payment_method']?.toString() ?? "Bilinmiyor",
-      platform: map['platform']?.toString() ?? "MUGUT GELSİN",
+      platform: map['platform']?.toString() ?? "mugtgelsin",
       contact: map['contact']?.toString() ?? map['phone']?.toString() ?? map['user_phone']?.toString() ?? "-",
       time: orderTime,
       status: map['status']?.toString() ?? (computedType == 'new' ? 'Onay Bekliyor' : computedType),

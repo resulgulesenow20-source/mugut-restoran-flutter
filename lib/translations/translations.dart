@@ -46,7 +46,7 @@ class AppTranslations {
       'shell_audio': "SESLİ BİLDİRİMLERE İZİN VER",
 
       // General & Auth
-      'login_title': "MUGUT GELSİN",
+      'login_title': "mugtgelsin",
       'login_subtitle': "Restoran Yönetim Sistemi",
       'login_footer': "Güvenli Giriş Paneli v2.0",
       'phone_label': "TM GİRİŞ NUMARASI",
@@ -289,7 +289,7 @@ class AppTranslations {
       'shell_audio': "⚡ SESLI DUÝDURMA RUGSAT BER",
 
       // General & Auth
-      'login_title': "MUGUT GELSİN",
+      'login_title': "mugtgelsin",
       'login_subtitle': "Restoran dolandyryş ulgamy",
       'login_footer': "Howpsuz giriş paneli v2.0",
       'phone_label': "TM GIRIŞ BELGISI",
@@ -533,7 +533,7 @@ class AppTranslations {
       'shell_audio': "⚡ РАЗРЕШИТЬ ЗВУКОВЫЕ УВЕДОМЛЕНИЯ",
 
       // General & Auth
-      'login_title': "MUGUT GELSİN",
+      'login_title': "mugtgelsin",
       'login_subtitle': "Система управления рестораном",
       'login_footer': "Панель безопасного входа v2.0",
       'phone_label': "TM НОМЕР ВХОДА",

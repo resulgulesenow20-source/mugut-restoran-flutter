@@ -17,10 +17,11 @@
   // 1. Register Service Worker for robust background notifications & PWA
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=20260908_v4').then((reg) => {
-        console.log('[RestaurantAlerts] Service Worker registered:', reg.scope);
+      navigator.serviceWorker.register('firebase-messaging-sw.js?v=20260908_v5').then((reg) => {
+        console.log('[RestaurantAlerts] Unified Service Worker registered:', reg.scope);
       }).catch((err) => {
-        console.warn('[RestaurantAlerts] Service Worker registration failed:', err);
+        console.warn('[RestaurantAlerts] Unified SW failed, trying sw.js:', err);
+        navigator.serviceWorker.register('sw.js?v=20260908_v5');
       });
     });
   }

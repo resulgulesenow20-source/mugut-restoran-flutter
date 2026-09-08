@@ -24,6 +24,7 @@ class DataProvider extends ChangeNotifier {
   String? _lastPlayedOrderId;
   bool _isAudioEnabled = true;
   bool _initialLoadDone = false;
+  final Set<String> _knownOrderIds = {};
 
   List<OrderModel> get orders => _orders;
   List<MenuItemModel> get menuItems => _menuItems;
@@ -159,33 +160,48 @@ class DataProvider extends ChangeNotifier {
 
       _orders = ordersList;
 
-      // Check for new orders to play sound and trigger alert
+      // Check for new orders to play sound and trigger alert automatically
       if (!_initialLoadDone) {
         _initialLoadDone = true;
+        for (var o in ordersList) {
+          _knownOrderIds.add(o.firestoreId);
+        }
         if (_orders.isNotEmpty) {
           _lastPlayedOrderId = _orders.first.firestoreId;
         }
       } else {
         OrderModel? alertOrder;
+
+        // 1. Check docChanges: newly added or modified documents
         for (var change in snapshot.docChanges) {
-          if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
-            final data = change.doc.data();
-            if (data != null && data['type'] == 'new' && change.doc.id != _lastPlayedOrderId) {
+          final data = change.doc.data();
+          if (data != null) {
+            final parsedOrder = OrderModel.fromMap(data, change.doc.id);
+            if (parsedOrder.type == 'new' && !_knownOrderIds.contains(change.doc.id)) {
+              _knownOrderIds.add(change.doc.id);
               _lastPlayedOrderId = change.doc.id;
-              alertOrder = OrderModel.fromMap(data, change.doc.id);
+              alertOrder = parsedOrder;
               break;
             }
           }
         }
 
-        if (alertOrder != null) {
-          _triggerNewOrderAlert(alertOrder);
-        } else if (_orders.isNotEmpty) {
-          final newestOrder = _orders.first;
-          if (newestOrder.type == 'new' && newestOrder.firestoreId != _lastPlayedOrderId) {
-            _lastPlayedOrderId = newestOrder.firestoreId;
-            _triggerNewOrderAlert(newestOrder);
+        // 2. Also check orders list for any new unhandled order
+        if (alertOrder == null) {
+          for (var o in _orders) {
+            if (o.type == 'new' && !_knownOrderIds.contains(o.firestoreId)) {
+              _knownOrderIds.add(o.firestoreId);
+              _lastPlayedOrderId = o.firestoreId;
+              alertOrder = o;
+              break;
+            }
           }
+        }
+
+        // 3. Trigger alert automatically without any button press needed!
+        if (alertOrder != null) {
+          debugPrint("🔔 NEW ORDER ARRIVED! Playing sound automatically: #${alertOrder.id}");
+          _triggerNewOrderAlert(alertOrder);
         }
       }
 

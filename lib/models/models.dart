@@ -130,6 +130,7 @@ class OrderModel {
   final String? street;
   final String? district;
   final String? city;
+  final String? deliveryTime;
 
   OrderModel({
     required this.id,
@@ -156,6 +157,7 @@ class OrderModel {
     this.street,
     this.district,
     this.city,
+    this.deliveryTime,
   });
 
   OrderModel copyWith({
@@ -165,6 +167,7 @@ class OrderModel {
     String? street,
     String? district,
     String? city,
+    String? deliveryTime,
   }) {
     return OrderModel(
       id: id,
@@ -191,6 +194,7 @@ class OrderModel {
       street: street ?? this.street,
       district: district ?? this.district,
       city: city ?? this.city,
+      deliveryTime: deliveryTime ?? this.deliveryTime,
     );
   }
 
@@ -276,6 +280,7 @@ class OrderModel {
       street: map['street']?.toString() ?? map['koche']?.toString() ?? map['cadde']?.toString() ?? map['sokak']?.toString(),
       district: map['district']?.toString() ?? map['etrap']?.toString() ?? map['ilce']?.toString(),
       city: map['city']?.toString() ?? map['saher']?.toString() ?? map['sehir']?.toString(),
+      deliveryTime: map['deliveryTime']?.toString() ?? map['delivery_time']?.toString() ?? map['prepTime']?.toString() ?? map['estimatedTime']?.toString(),
     );
   }
 }

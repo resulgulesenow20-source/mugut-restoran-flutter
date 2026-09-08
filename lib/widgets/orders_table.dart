@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -704,6 +705,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
   String? _displayDoorNo;
   String? _displayBuildingNo;
   bool _isLoadingAddress = false;
+  Timer? _countdownTimer;
+  String? _deliveryTime;
+  int? _customDurationMinutes;
 
   @override
   void initState() {
@@ -711,11 +715,23 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
     _displayFloor = widget.order.floor;
     _displayDoorNo = widget.order.doorNo;
     _displayBuildingNo = widget.order.buildingNo;
+    _deliveryTime = widget.order.deliveryTime;
+
+    // Her saniye geri sayımı güncelle
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
 
     if ((_displayFloor == null || _displayFloor!.isEmpty) &&
         (_displayDoorNo == null || _displayDoorNo!.isEmpty)) {
       _fetchAddressDetails();
     }
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _fetchAddressDetails() async {
@@ -821,6 +837,329 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         ],
       ),
     );
+  }
+
+  int _getDeliveryDurationMinutes() {
+    if (_customDurationMinutes != null) {
+      return _customDurationMinutes!;
+    }
+    String raw = _deliveryTime ?? '';
+    if (raw.isEmpty) {
+      try {
+        final shop = Provider.of<AppProvider>(context, listen: false).shopInfo;
+        raw = shop?.deliveryTime ?? '';
+      } catch (_) {}
+    }
+    if (raw.isNotEmpty) {
+      final matches = RegExp(r'\d+')
+          .allMatches(raw)
+          .map((m) => int.tryParse(m.group(0)!) ?? 0)
+          .where((n) => n > 0)
+          .toList();
+      if (matches.isNotEmpty) {
+        return matches.last;
+      }
+    }
+    return 35; // Varsayılan 35 dakika
+  }
+
+  DateTime? _getOrderStartTime() {
+    if (widget.order.timestamp != null) {
+      return widget.order.timestamp!.toDate();
+    }
+    if (widget.order.time.isNotEmpty) {
+      try {
+        final parts = widget.order.time.split(':');
+        if (parts.length >= 2) {
+          final h = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          if (h != null && m != null) {
+            final now = DateTime.now();
+            DateTime dt = DateTime(now.year, now.month, now.day, h, m);
+            if (dt.isAfter(now)) {
+              dt = dt.subtract(const Duration(days: 1));
+            }
+            return dt;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Widget _buildDeliveryCountdownBadge() {
+    final order = widget.order;
+    final statusLower = order.status.toLowerCase();
+
+    // Teslim edilmiş veya iptal edilmiş siparişler
+    if (order.type == 'delivered' ||
+        statusLower.contains('teslim') ||
+        statusLower.contains('tamam')) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDCFCE7),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF86EFAC), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(Icons.check_circle_rounded, size: 13, color: Color(0xFF15803D)),
+            SizedBox(width: 4),
+            Text(
+              'Teslim Edildi',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF15803D),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (order.type == 'cancelled' || statusLower.contains('iptal')) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEE2E2),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFFCA5A5), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(Icons.cancel_rounded, size: 13, color: Color(0xFFB91C1C)),
+            SizedBox(width: 4),
+            Text(
+              'İptal Edildi',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFB91C1C),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final durationMinutes = _getDeliveryDurationMinutes();
+    final startTime = _getOrderStartTime() ??
+        DateTime.now().subtract(const Duration(minutes: 5));
+    final deadline = startTime.add(Duration(minutes: durationMinutes));
+    final remaining = deadline.difference(DateTime.now());
+    final remainingSeconds = remaining.inSeconds;
+    final totalSeconds = durationMinutes * 60;
+    final ratio = totalSeconds > 0
+        ? (remainingSeconds / totalSeconds).clamp(0.0, 1.0)
+        : 0.0;
+
+    Color bgColor;
+    Color borderColor;
+    Color textColor;
+    IconData icon;
+    String timeFormatted;
+    String statusLabel;
+
+    if (remainingSeconds > 0) {
+      final m = remainingSeconds ~/ 60;
+      final s = remainingSeconds % 60;
+      timeFormatted =
+          '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+
+      if (ratio > 0.50) {
+        // Yeşil (Bolca vakit var, %50'den fazla)
+        bgColor = const Color(0xFFDCFCE7);
+        borderColor = const Color(0xFF4ADE80);
+        textColor = const Color(0xFF15803D);
+        icon = Icons.timer_outlined;
+        statusLabel = 'Teslimat';
+      } else if (ratio > 0.25) {
+        // Sarı / Kehribar (Süre azalıyor, %25-%50 arası)
+        bgColor = const Color(0xFFFEF3C7);
+        borderColor = const Color(0xFFFBBF24);
+        textColor = const Color(0xFFB45309);
+        icon = Icons.hourglass_top_rounded;
+        statusLabel = 'Azalıyor';
+      } else {
+        // Turuncu / Kırmızı (Son dakikalar, %25'in altı)
+        bgColor = const Color(0xFFFFEDD5);
+        borderColor = const Color(0xFFFB923C);
+        textColor = const Color(0xFFC2410C);
+        icon = Icons.alarm_rounded;
+        statusLabel = 'Kritik';
+      }
+    } else {
+      // Koyu Kırmızı (Süre doldu / Gecikme)
+      final overSeconds = remainingSeconds.abs();
+      final m = overSeconds ~/ 60;
+      final s = overSeconds % 60;
+      timeFormatted =
+          '+${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+      bgColor = const Color(0xFFFEE2E2);
+      borderColor = const Color(0xFFDC2626);
+      textColor = const Color(0xFFB91C1C);
+      icon = Icons.warning_amber_rounded;
+      statusLabel = 'Gecikme';
+    }
+
+    return InkWell(
+      onTap: () => _showDurationEditDialog(durationMinutes),
+      borderRadius: BorderRadius.circular(8),
+      child: Tooltip(
+        message: 'Teslimat Süresi: $durationMinutes dk (Değiştirmek için tıkla)',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: borderColor.withValues(alpha: 0.18),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: textColor),
+              const SizedBox(width: 4),
+              Text(
+                timeFormatted,
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                statusLabel,
+                style: TextStyle(
+                  color: textColor.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 9.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDurationEditDialog(int currentDuration) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: const [
+              Icon(Icons.access_time_filled_rounded, color: Color(0xFF2B0F6B)),
+              SizedBox(width: 8),
+              Text('Teslimat Süresi',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mevcut teslimat süresi: $currentDuration dakika',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              const SizedBox(height: 14),
+              const Text('Yeni süre seçin veya süre ekleyin:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [20, 30, 45, 60].map((min) {
+                  return ActionChip(
+                    label: Text('$min dk'),
+                    backgroundColor: currentDuration == min
+                        ? const Color(0xFF2B0F6B)
+                        : Colors.grey.shade100,
+                    labelStyle: TextStyle(
+                      color: currentDuration == min
+                          ? Colors.white
+                          : Colors.black87,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                    onPressed: () => _updateDuration(min, ctx),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _updateDuration(currentDuration + 10, ctx),
+                      icon: const Icon(Icons.add, size: 14),
+                      label:
+                          const Text('+10 dk', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF2B0F6B),
+                        side: const BorderSide(color: Color(0xFF2B0F6B)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _updateDuration(currentDuration + 15, ctx),
+                      icon: const Icon(Icons.add, size: 14),
+                      label:
+                          const Text('+15 dk', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF2B0F6B),
+                        side: const BorderSide(color: Color(0xFF2B0F6B)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Kapat'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _updateDuration(
+      int newMinutes, BuildContext dialogContext) async {
+    Navigator.pop(dialogContext);
+    setState(() {
+      _customDurationMinutes = newMinutes;
+      _deliveryTime = '$newMinutes dk';
+    });
+    try {
+      await FirebaseFirestore.instance
+          .collection('Emirler')
+          .doc(widget.order.firestoreId)
+          .update({'deliveryTime': '$newMinutes dk'});
+    } catch (e) {
+      debugPrint('Error updating delivery time: $e');
+    }
   }
 
   @override
@@ -938,20 +1277,28 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                             ],
                           ),
                         ),
-                        if (order.contact.isNotEmpty && order.contact != '-') ...[
-                          ElevatedButton.icon(
-                            onPressed: () => _makeCall(order.contact),
-                            icon: const Icon(Icons.phone_rounded, size: 14),
-                            label: const Text('Ara', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              elevation: 0,
-                            ),
-                          ),
-                        ],
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildDeliveryCountdownBadge(),
+                            if (order.contact.isNotEmpty && order.contact != '-') ...[
+                              const SizedBox(height: 6),
+                              ElevatedButton.icon(
+                                onPressed: () => _makeCall(order.contact),
+                                icon: const Icon(Icons.phone_rounded, size: 14),
+                                label: const Text('Ara', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  elevation: 0,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),

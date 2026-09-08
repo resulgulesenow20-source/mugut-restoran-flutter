@@ -62,10 +62,8 @@ class AppSidebar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const MugtGelsinLogo(
-                            fontSize: 18,
-                            inPill: false,
+                            fontSize: 20,
                             onDark: true,
-                            showRestoranBadge: true,
                           ),
                           const SizedBox(height: 3),
                           Text(

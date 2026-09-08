@@ -212,9 +212,7 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     // Small Logo Icon
                     const MugtGelsinLogo(
-                      fontSize: 13,
-                      inPill: true,
-                      showRestoranBadge: true,
+                      fontSize: 18,
                     ),
                     // Language buttons
                     Row(
@@ -349,11 +347,9 @@ class _LoginPageState extends State<LoginPage> {
       children: [
         Center(
           child: Container(
-            margin: const EdgeInsets.only(bottom: 20),
+            margin: const EdgeInsets.only(bottom: 16),
             child: const MugtGelsinLogo(
-              fontSize: 28,
-              inPill: true,
-              showRestoranBadge: true,
+              fontSize: 34,
             ),
           ),
         ),

@@ -146,9 +146,7 @@ class ShellPage extends StatelessWidget {
             ),
           ),
           title: const MugtGelsinLogo(
-            fontSize: 16,
-            inPill: true,
-            showRestoranBadge: true,
+            fontSize: 22,
           ),
           centerTitle: true,
           actions: [

@@ -880,9 +880,7 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 32),
               const Center(
                 child: MugtGelsinLogo(
-                  fontSize: 15,
-                  inPill: true,
-                  showRestoranBadge: true,
+                  fontSize: 20,
                 ),
               ),
               const SizedBox(height: 8),

@@ -52,25 +52,20 @@
   <link rel="manifest" href="manifest.json">
 
   <script>
-    // Force clear old service workers and cache storage
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for (var i = 0; i < registrations.length; i++) {
-          registrations[i].unregister();
-        }
-      });
-    }
+    // Clean old caches if needed
     if ('caches' in window) {
       caches.keys().then(function(names) {
         for (var i = 0; i < names.length; i++) {
-          caches.delete(names[i]);
+          if (names[i] !== 'mugtgelsin-sw-v2') {
+            caches.delete(names[i]);
+          }
         }
       });
     }
   </script>
 </head>
 <body>
-  <script src="restaurant_alerts.js?v=20260908_v1"></script>
+  <script src="restaurant_alerts.js?v=20260908_v3"></script>
   <script src="flutter_bootstrap.js?v=20260905_v3" async></script>
 </body>
 </html>

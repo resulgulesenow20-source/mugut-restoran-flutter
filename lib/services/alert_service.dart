@@ -2,6 +2,10 @@ import 'alert_service_stub.dart'
     if (dart.library.js_interop) 'alert_service_web.dart';
 
 class AlertService {
+  static void enableBackgroundKeepAlive() {
+    AlertServicePlatform.enableBackgroundKeepAlive();
+  }
+
   static void playChime() {
     AlertServicePlatform.playChime();
   }

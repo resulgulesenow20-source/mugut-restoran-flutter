@@ -189,45 +189,58 @@ class AppSidebar extends StatelessWidget {
                 // Sound & Notification Test Tile
                 Consumer<DataProvider>(
                   builder: (context, dataProvider, _) {
+                    final isPermitted = dataProvider.isNotificationGranted;
                     return ListTile(
                       dense: true,
                       leading: Icon(
                         dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
-                        color: dataProvider.isAudioEnabled ? const Color(0xFF16A34A) : Colors.grey,
+                        color: dataProvider.isAudioEnabled ? (isPermitted ? const Color(0xFF16A34A) : const Color(0xFFF97316)) : Colors.grey,
                         size: 20,
                       ),
                       title: Text(
-                        dataProvider.isAudioEnabled ? t('bell_sound_on') : t('bell_sound_off'),
+                        dataProvider.isAudioEnabled ? (isPermitted ? t('bg_alert_active') : t('bell_sound_on')) : t('bell_sound_off'),
                         style: TextStyle(
-                          color: dataProvider.isAudioEnabled ? const Color(0xFF16A34A) : Colors.grey,
+                          color: dataProvider.isAudioEnabled ? (isPermitted ? const Color(0xFF16A34A) : const Color(0xFFF97316)) : Colors.grey,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
+                          fontSize: 12,
                         ),
                       ),
+                      subtitle: !isPermitted && dataProvider.isAudioEnabled
+                          ? Text(
+                              t('bg_alert_desc'),
+                              style: const TextStyle(fontSize: 10, color: Color(0xFFF97316)),
+                            )
+                          : null,
                       trailing: InkWell(
-                        onTap: () {
-                          dataProvider.testSound();
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: const Color(0xFF2B0F6B),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              content: Row(
-                                children: [
-                                  const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      t('bell_test_playing'),
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        onTap: () async {
+                          if (!dataProvider.isNotificationGranted) {
+                            await dataProvider.requestAndEnableBackgroundAlerts();
+                          } else {
+                            await dataProvider.testSound();
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: const Color(0xFF2B0F6B),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                content: Row(
+                                  children: [
+                                    const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        t('bell_test_playing'),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
+                                duration: const Duration(seconds: 3),
                               ),
-                              duration: const Duration(seconds: 3),
-                            ),
-                          );
+                            );
+                          }
                         },
                         borderRadius: BorderRadius.circular(6),
                         child: Container(
@@ -237,7 +250,7 @@ class AppSidebar extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            t('bell_test'),
+                            isPermitted ? t('bell_test') : t('bg_alert_btn'),
                             style: const TextStyle(
                               color: Color(0xFF5D3EBC),
                               fontWeight: FontWeight.bold,

@@ -29,6 +29,8 @@ class DataProvider extends ChangeNotifier {
   List<MenuItemModel> get menuItems => _menuItems;
   List<RegionModel> get regions => _regions;
   bool get isAudioEnabled => _isAudioEnabled;
+  bool get isNotificationGranted => AlertService.getNotificationPermission() == 'granted';
+  String get notificationPermission => AlertService.getNotificationPermission();
 
   List<String> courierNames = ['Kurye 1', 'Kurye 2', 'Kurye 3', 'Kurye 4'];
 
@@ -82,6 +84,7 @@ class DataProvider extends ChangeNotifier {
       recheckConnection();
     });
     AlertService.requestWakeLock();
+    AlertService.enableBackgroundKeepAlive();
   }
 
   void recheckConnection() {
@@ -92,13 +95,33 @@ class DataProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> requestAndEnableBackgroundAlerts() async {
+    enableAudio();
+    AlertService.unlockAudio();
+    AlertService.enableBackgroundKeepAlive();
+    final perm = await AlertService.requestNotificationPermission();
+    notifyListeners();
+
+    AlertService.playChime();
+    if (perm == 'granted') {
+      AlertService.showNotification(
+        title: '🔔 Bildirimler ve Ses Aktif!',
+        body: 'Uygulamadan çıksanız bile yeni sipariş geldiğinde telefon çalacaktır.',
+        orderId: 'setup_${DateTime.now().millisecondsSinceEpoch}',
+      );
+    }
+    return perm == 'granted';
+  }
+
   Future<void> testSound() async {
     enableAudio();
     AlertService.unlockAudio();
+    AlertService.enableBackgroundKeepAlive();
     AlertService.playChime();
 
     try {
       final perm = await AlertService.requestNotificationPermission();
+      notifyListeners();
       if (perm == 'granted') {
         AlertService.showNotification(
           title: '🔔 Test: Sipariş Zili Çalıyor',

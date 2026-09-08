@@ -24,10 +24,18 @@ external void _jsUnlockAudio();
 @JS('requestWakeLock')
 external void _jsRequestWakeLock();
 
+@JS('enableBackgroundKeepAlive')
+external void _jsEnableBackgroundKeepAlive();
+
 @JS('onTabResumed')
 external set _jsOnTabResumed(JSFunction? callback);
 
 class AlertServicePlatform {
+  static void enableBackgroundKeepAlive() {
+    try {
+      _jsEnableBackgroundKeepAlive();
+    } catch (_) {}
+  }
   static void playChime() {
     try {
       _jsPlayRestaurantChime();

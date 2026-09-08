@@ -1,6 +1,8 @@
 // Stub implementation for non-web platforms
 
 class AlertServicePlatform {
+  static void enableBackgroundKeepAlive() {}
+
   static void playChime() {}
 
   static Future<String> requestNotificationPermission() async {

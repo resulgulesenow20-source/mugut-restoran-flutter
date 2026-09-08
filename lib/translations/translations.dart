@@ -51,6 +51,10 @@ class AppTranslations {
       'bell_bg_info': "Sekme arka plandayken veya simge durumundayken yeni sipariş geldiğinde zil çalar ve ekranda bildirim çıkar.",
       'bell_sound_on': "Sipariş Sesi Açık",
       'bell_sound_off': "Sipariş Sesi Kapalı",
+      'bg_alert_banner': "🔔 Arka Planda Bildirimleri Aç",
+      'bg_alert_desc': "Uygulamadan çıktığınızda sipariş zilinin çalması için izin verin",
+      'bg_alert_btn': "İZİN VER",
+      'bg_alert_active': "Arka Plan Zili ve Bildirimler Aktif",
 
       // General & Auth
       'login_title': "mugtgelsin",
@@ -302,6 +306,10 @@ class AppTranslations {
       'bell_bg_info': "Sahypa aşakda ýa-da gizlin wagty täze sargyt gelse ses çalar we bildiriş geler.",
       'bell_sound_on': "Sargyt Sesi Açyk",
       'bell_sound_off': "Sargyt Sesi Ýapyk",
+      'bg_alert_banner': "🔔 Arka Planda Duýduryşlary Aç",
+      'bg_alert_desc': "Programmadan çyksaňyz hem sargyt jaňynyň kakylmagy üçin rugsat beriň",
+      'bg_alert_btn': "RUGSAT BER",
+      'bg_alert_active': "Arka Plandaky Jaň we Duýduryşlar Işjeň",
 
       // General & Auth
       'login_title': "mugtgelsin",
@@ -554,6 +562,10 @@ class AppTranslations {
       'bell_bg_info': "При поступлении нового заказа в фоновом режиме раздастся сигнал и появится всплывающее уведомление.",
       'bell_sound_on': "Звук заказов включен",
       'bell_sound_off': "Звук заказов выключен",
+      'bg_alert_banner': "🔔 Включить фоновые уведомления",
+      'bg_alert_desc': "Разрешите уведомления, чтобы звонок играл даже после выхода из приложения",
+      'bg_alert_btn': "РАЗРЕШИТЬ",
+      'bg_alert_active': "Фоновый звонок и уведомления активны",
 
       // General & Auth
       'login_title': "mugtgelsin",

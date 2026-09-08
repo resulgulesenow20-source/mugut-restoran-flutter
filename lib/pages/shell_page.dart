@@ -64,45 +64,106 @@ class ShellPage extends StatelessWidget {
 
     Widget content = getActivePageWidget();
 
-    // Floating Audio Unlock Banner
+    // Floating Notification & Background Audio Permission Card
     Widget? audioUnlockBanner;
-    if (!dataProvider.isAudioEnabled) {
+    if (!dataProvider.isNotificationGranted || !dataProvider.isAudioEnabled) {
       audioUnlockBanner = Positioned(
-        bottom: isDesktop ? 20 : 80,
-        right: 20,
-        left: isDesktop ? null : 20,
+        bottom: isDesktop ? 24 : 76,
+        right: isDesktop ? 24 : 12,
+        left: isDesktop ? null : 12,
         child: Material(
-          elevation: 8,
-          borderRadius: BorderRadius.circular(30),
-          color: const Color(0xFF5D3EBC),
-          child: InkWell(
-            onTap: () => dataProvider.testSound(),
-            borderRadius: BorderRadius.circular(30),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
+          elevation: 10,
+          shadowColor: Colors.black45,
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFF2B0F6B),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 420),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD500).withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    t('shell_audio'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
+                  child: const Icon(
+                    Icons.notifications_active_rounded,
+                    color: Color(0xFFFFD500),
+                    size: 24,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t('bg_alert_banner'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t('bg_alert_desc'),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD500),
+                    foregroundColor: const Color(0xFF2B0F6B),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 0,
+                  ),
+                  onPressed: () async {
+                    final ok = await dataProvider.requestAndEnableBackgroundAlerts();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xFF16A34A),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          content: Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 22),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  ok ? t('bell_permission_granted') : t('bell_test_playing'),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(
+                    t('bg_alert_btn'),
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -155,34 +216,58 @@ class ShellPage extends StatelessWidget {
             // Bell & Sound Test button
             IconButton(
               tooltip: dataProvider.isAudioEnabled ? t('bell_test') : t('bell_sound_off'),
-              icon: Icon(
-                dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
-                color: dataProvider.isAudioEnabled ? const Color(0xFFFFD500) : Colors.white60,
-                size: 24,
-              ),
-              onPressed: () {
-                dataProvider.testSound();
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: const Color(0xFF2B0F6B),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    content: Row(
-                      children: [
-                        const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            t('bell_test_playing'),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                    duration: const Duration(seconds: 3),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
+                    color: dataProvider.isAudioEnabled ? const Color(0xFFFFD500) : Colors.white60,
+                    size: 24,
                   ),
-                );
+                  if (!dataProvider.isNotificationGranted)
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              onPressed: () async {
+                if (!dataProvider.isNotificationGranted) {
+                  await dataProvider.requestAndEnableBackgroundAlerts();
+                } else {
+                  await dataProvider.testSound();
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: const Color(0xFF2B0F6B),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      content: Row(
+                        children: [
+                          const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              t('bell_test_playing'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                }
               },
             ),
             Stack(

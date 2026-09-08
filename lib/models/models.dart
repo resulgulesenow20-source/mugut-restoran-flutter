@@ -53,8 +53,8 @@ class ShopModel {
     return ShopModel(
       phone: phone,
       mugutId: map['mugut_id']?.toString() ?? map['id']?.toString() ?? '',
-      restaurantName: map['restaurantName']?.toString() ?? '',
-      ownerName: map['ownerName']?.toString() ?? '',
+      restaurantName: map['restaurantName']?.toString() ?? map['name']?.toString() ?? map['shopName']?.toString() ?? map['dukkanAdi']?.toString() ?? '',
+      ownerName: map['ownerName']?.toString() ?? map['owner_name']?.toString() ?? map['owner']?.toString() ?? '',
       address: map['address']?.toString() ?? '',
       taxNumber: map['taxNumber']?.toString() ?? '',
       cuisineType: map['cuisineType']?.toString() ?? 'Fast Food',

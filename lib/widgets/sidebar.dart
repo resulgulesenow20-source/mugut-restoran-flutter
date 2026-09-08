@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../translations/translations.dart';
-import 'brand_logo.dart';
 
 class AppSidebar extends StatelessWidget {
   final bool isDrawer;
@@ -61,14 +60,25 @@ class AppSidebar extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const MugtGelsinLogo(
-                            fontSize: 20,
-                            onDark: true,
+                          Text(
+                            (shop != null && shop.restaurantName.isNotEmpty)
+                                ? shop.restaurantName
+                                : 'Restoran',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                              letterSpacing: 0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            shop?.ownerName ?? 'Yönetici',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            (shop != null && shop.ownerName.isNotEmpty)
+                                ? shop.ownerName
+                                : 'Yönetici',
+                            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

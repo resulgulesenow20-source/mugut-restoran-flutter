@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -64,8 +65,15 @@ class MyApp extends StatelessWidget {
             primary: const Color(0xFF2B0F6B),
           ),
           appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.white,
+            backgroundColor: Color(0xFF2B0F6B),
+            foregroundColor: Colors.white,
+            elevation: 0,
             surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: SystemUiOverlayStyle(
+              statusBarColor: Color(0xFF2B0F6B),
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            ),
           ),
           cardTheme: const CardThemeData(
             surfaceTintColor: Colors.transparent,

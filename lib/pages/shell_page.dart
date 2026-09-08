@@ -126,29 +126,31 @@ class ShellPage extends StatelessWidget {
       );
     } else {
       // Mobile structure with 1:1 clean White AppBar & Bottom Navigation Bar
-      return Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF2B0F6B),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          systemOverlayStyle: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
-          ),
-          leading: Builder(
-            builder: (ctx) => IconButton(
-              icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
-              onPressed: () => Scaffold.of(ctx).openDrawer(),
+      return Container(
+        color: const Color(0xFF2B0F6B),
+        child: Scaffold(
+          backgroundColor: const Color(0xFFF8FAFC),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF2B0F6B),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            systemOverlayStyle: const SystemUiOverlayStyle(
+              statusBarColor: Color(0xFF2B0F6B),
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
             ),
-          ),
-          title: const MugtGelsinLogo(
-            fontSize: 26,
-            onDark: true,
-          ),
-          centerTitle: true,
+            leading: Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 24),
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+              ),
+            ),
+            title: const MugtGelsinLogo(
+              fontSize: 19,
+              onDark: true,
+            ),
+            centerTitle: true,
           actions: [
             Stack(
               alignment: Alignment.center,
@@ -235,7 +237,8 @@ class ShellPage extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ),
+    );
     }
   }
 

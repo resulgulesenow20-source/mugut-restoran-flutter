@@ -63,44 +63,52 @@ class _OrdersPageState extends State<OrdersPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Stats row
-            LayoutBuilder(builder: (ctx, constraints) {
-              final isWide = constraints.maxWidth > 700;
-              return GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: isWide ? 3 : 1,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: isWide ? 3 : 4,
-                children: [
-                  _buildStatCard(
-                    icon: Icons.shopping_bag,
-                    label: t('orders_stat_pending'),
-                    value: counts['active'].toString(),
-                    color: Colors.blue,
-                  ),
-                  _buildStatCard(
-                    icon: Icons.trending_up,
-                    label: t('orders_stat_earnings'),
-                    value: '${dailyEarnings.toStringAsFixed(2)} TMT',
-                    color: Colors.green,
-                  ),
-                  _buildStatCard(
-                    icon: Icons.access_time_filled,
-                    label: t('orders_stat_waiting'),
-                    value: counts['new'].toString(),
-                    color: Colors.deepPurple,
-                  ),
-                ],
-              );
-            }),
-            const SizedBox(height: 24),
+      body: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final isMobile = constraints.maxWidth < 650;
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 12.0 : 24.0,
+              vertical: isMobile ? 12.0 : 24.0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Stats row (horizontal side-by-side)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        icon: Icons.shopping_bag_rounded,
+                        label: t('orders_stat_pending'),
+                        value: counts['active'].toString(),
+                        color: const Color(0xFF2563EB),
+                        isMobile: isMobile,
+                      ),
+                    ),
+                    SizedBox(width: isMobile ? 8 : 16),
+                    Expanded(
+                      child: _buildStatCard(
+                        icon: Icons.trending_up_rounded,
+                        label: t('orders_stat_earnings'),
+                        value: '${dailyEarnings.toStringAsFixed(2)} TMT',
+                        color: const Color(0xFF16A34A),
+                        isMobile: isMobile,
+                      ),
+                    ),
+                    SizedBox(width: isMobile ? 8 : 16),
+                    Expanded(
+                      child: _buildStatCard(
+                        icon: Icons.access_time_filled_rounded,
+                        label: t('orders_stat_waiting'),
+                        value: counts['new'].toString(),
+                        color: const Color(0xFF7C3AED),
+                        isMobile: isMobile,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: isMobile ? 16 : 24),
 
             // Tab bar & search
             Card(
@@ -216,16 +224,75 @@ class _OrdersPageState extends State<OrdersPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
+    },
+  ),
+);
+}
 
   Widget _buildStatCard({
     required IconData icon,
     required String label,
     required String value,
     required Color color,
+    bool isMobile = false,
   }) {
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.grey.shade500,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
@@ -233,10 +300,10 @@ class _OrdersPageState extends State<OrdersPage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.01),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
-          )
+          ),
         ],
       ),
       child: Row(
@@ -244,7 +311,7 @@ class _OrdersPageState extends State<OrdersPage> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: color, size: 24),
@@ -258,11 +325,15 @@ class _OrdersPageState extends State<OrdersPage> {
                 Text(
                   label,
                   style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   value,
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.black87),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

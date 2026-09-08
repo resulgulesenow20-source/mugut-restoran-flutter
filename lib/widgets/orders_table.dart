@@ -672,32 +672,6 @@ class _OrderDetailsModal extends StatefulWidget {
 
   @override
   State<_OrderDetailsModal> createState() => _OrderDetailsModalState();
-
-  static Widget buildDetailField(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: Colors.grey.shade400, size: 16),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _OrderDetailsModalState extends State<_OrderDetailsModal> {
@@ -837,6 +811,68 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         ],
       ),
     );
+  }
+
+  Widget _buildDetailItem({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color iconColor,
+    VoidCallback? onTap,
+    Widget? trailing,
+  }) {
+    final rowContent = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: iconColor, size: 19),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.grey.shade500,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+
+    if (onTap != null) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: rowContent,
+      );
+    }
+    return rowContent;
   }
 
   int _getDeliveryDurationMinutes() {
@@ -1446,37 +1482,82 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 3. Metadata Grid
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.access_time_rounded, 'SİPARİŞ ZAMANI', order.time)),
-                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.credit_card_rounded, 'ÖDEME TÜRÜ', order.payment)),
-                          ],
+                  // 3. Metadata Section (Açık ve Aşağıya Doğru Sıralı)
+                  Builder(
+                    builder: (context) {
+                      final metaDeliveryMinutes = _getDeliveryDurationMinutes();
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade50,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.grey.shade200),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
+                        child: Column(
                           children: [
-                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.storefront_rounded, 'PLATFORM', order.platform)),
-                            Expanded(
-                              child: _OrderDetailsModal.buildDetailField(
-                                Icons.directions_bike_rounded,
-                                'KURYE',
-                                order.courierName?.isNotEmpty == true ? order.courierName! : 'Henüz atanmadı',
+                            _buildDetailItem(
+                              icon: Icons.access_time_rounded,
+                              label: 'SİPARİŞ ZAMANI',
+                              value: order.time.isNotEmpty ? order.time : '-',
+                              iconColor: const Color(0xFF6366F1),
+                            ),
+                            Divider(height: 1, color: Colors.grey.shade200),
+                            _buildDetailItem(
+                              icon: Icons.schedule_rounded,
+                              label: 'TESLİMAT SÜRESİ',
+                              value: '$metaDeliveryMinutes Dakika',
+                              iconColor: const Color(0xFF0D9488),
+                              onTap: () => _showDurationEditDialog(metaDeliveryMinutes),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0D9488).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: const [
+                                    Icon(Icons.edit_rounded, size: 12, color: Color(0xFF0D9488)),
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Değiştir',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF0D9488),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ),
+                            Divider(height: 1, color: Colors.grey.shade200),
+                            _buildDetailItem(
+                              icon: Icons.payments_rounded,
+                              label: 'ÖDEME TÜRÜ',
+                              value: order.payment,
+                              iconColor: const Color(0xFF16A34A),
+                            ),
+                            Divider(height: 1, color: Colors.grey.shade200),
+                            _buildDetailItem(
+                              icon: Icons.storefront_rounded,
+                              label: 'PLATFORM',
+                              value: order.platform,
+                              iconColor: const Color(0xFF2B0F6B),
+                            ),
+                            Divider(height: 1, color: Colors.grey.shade200),
+                            _buildDetailItem(
+                              icon: Icons.directions_bike_rounded,
+                              label: 'KURYE',
+                              value: order.courierName?.isNotEmpty == true
+                                  ? order.courierName!
+                                  : 'Henüz atanmadı',
+                              iconColor: const Color(0xFFE11D48),
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
 

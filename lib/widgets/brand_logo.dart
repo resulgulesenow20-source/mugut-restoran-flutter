@@ -29,10 +29,6 @@ class MugtGelsinLogo extends StatelessWidget {
               height: 1.0,
             ),
           ),
-          const WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: SizedBox(width: 1),
-          ),
           TextSpan(
             text: 'gelsin',
             style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
@@ -128,25 +129,24 @@ class ShellPage extends StatelessWidget {
       return Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF1E1B4B),
-          elevation: 0.5,
-          scrolledUnderElevation: 0.5,
+          backgroundColor: const Color(0xFF2B0F6B),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          systemOverlayStyle: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
           leading: Builder(
             builder: (ctx) => IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.menu_rounded, color: Color(0xFF1E1B4B), size: 20),
-              ),
+              icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
               onPressed: () => Scaffold.of(ctx).openDrawer(),
             ),
           ),
           title: const MugtGelsinLogo(
-            fontSize: 22,
+            fontSize: 26,
+            onDark: true,
           ),
           centerTitle: true,
           actions: [
@@ -154,7 +154,7 @@ class ShellPage extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF64748B), size: 22),
+                  icon: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
                   onPressed: () => appProvider.setActivePage('orders'),
                 ),
                 Positioned(
@@ -171,19 +171,7 @@ class ShellPage extends StatelessWidget {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: 12.0),
-              child: CircleAvatar(
-                radius: 16,
-                backgroundColor: const Color(0xFF2B0F6B),
-                backgroundImage: (shop?.logoUrl.isNotEmpty == true)
-                    ? NetworkImage(shop!.logoUrl)
-                    : null,
-                child: (shop?.logoUrl.isNotEmpty == true)
-                    ? null
-                    : const Icon(Icons.storefront_rounded, color: Color(0xFFFFD500), size: 18),
-              ),
-            ),
+            const SizedBox(width: 4),
           ],
         ),
         drawer: const AppSidebar(isDrawer: true),

@@ -131,6 +131,7 @@ class OrderModel {
   final String? district;
   final String? city;
   final String? deliveryTime;
+  final String? note;
 
   OrderModel({
     required this.id,
@@ -158,6 +159,7 @@ class OrderModel {
     this.district,
     this.city,
     this.deliveryTime,
+    this.note,
   });
 
   OrderModel copyWith({
@@ -168,6 +170,7 @@ class OrderModel {
     String? district,
     String? city,
     String? deliveryTime,
+    String? note,
   }) {
     return OrderModel(
       id: id,
@@ -195,6 +198,7 @@ class OrderModel {
       district: district ?? this.district,
       city: city ?? this.city,
       deliveryTime: deliveryTime ?? this.deliveryTime,
+      note: note ?? this.note,
     );
   }
 
@@ -206,7 +210,10 @@ class OrderModel {
             name: it['name']?.toString() ?? it['title']?.toString() ?? 'Ürün',
             count: int.tryParse(it['count']?.toString() ?? it['quantity']?.toString() ?? it['adet']?.toString() ?? '1') ?? 1,
             price: double.tryParse(it['price']?.toString() ?? it['total']?.toString() ?? '0') ?? 0.0,
-            note: it['note']?.toString() ?? it['notes']?.toString(),
+            note: it['note']?.toString() ?? it['notes']?.toString() ?? it['aciklama']?.toString(),
+            imageUrl: it['imageUrl']?.toString() ?? it['image']?.toString() ?? it['img']?.toString(),
+            description: it['description']?.toString() ?? it['desc']?.toString(),
+            options: it['options'] is List ? (it['options'] as List) : (it['selectedOptions'] is List ? (it['selectedOptions'] as List) : null),
           );
         }
         return OrderItemModel(name: it.toString());
@@ -281,6 +288,7 @@ class OrderModel {
       district: map['district']?.toString() ?? map['etrap']?.toString() ?? map['ilce']?.toString(),
       city: map['city']?.toString() ?? map['saher']?.toString() ?? map['sehir']?.toString(),
       deliveryTime: map['deliveryTime']?.toString() ?? map['delivery_time']?.toString() ?? map['prepTime']?.toString() ?? map['estimatedTime']?.toString(),
+      note: map['note']?.toString() ?? map['orderNote']?.toString() ?? map['customerNote']?.toString() ?? map['notes']?.toString(),
     );
   }
 }
@@ -290,12 +298,18 @@ class OrderItemModel {
   final int count;
   final double price;
   final String? note;
+  final String? imageUrl;
+  final String? description;
+  final List<dynamic>? options;
 
   const OrderItemModel({
     required this.name,
     this.count = 1,
     this.price = 0.0,
     this.note,
+    this.imageUrl,
+    this.description,
+    this.options,
   });
 }
 

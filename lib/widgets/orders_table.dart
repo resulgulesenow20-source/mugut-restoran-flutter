@@ -1561,84 +1561,324 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 4. Itemized Order Content (Sipariş İçeriği - Detaylar Sıralı)
+                  // 4. Itemized Order Content (Sipariş İçeriği - Apaçık Detaylar)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
                         'Sipariş İçeriği',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF0F172A)),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF3F0FB),
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE6DCF8)),
                         ),
                         child: Text(
                           '${order.itemsList.length} Çeşit Ürün',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF5D3EBC)),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11.5,
+                            color: Color(0xFF5D3EBC),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+
+                  // Genel Müşteri Sipariş Notu (Varsa en başta belirgin şekilde göster)
+                  if (order.note != null && order.note!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCD34D), width: 1.3),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.sticky_note_2_rounded,
+                              size: 18,
+                              color: Color(0xFFD97706),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'MÜŞTERİ SİPARİŞ NOTU',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFB45309),
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  order.note!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF78350F),
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 10),
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: Colors.grey.shade200),
                     ),
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: order.itemsList.length,
-                      separatorBuilder: (_, index) => Divider(height: 1, color: Colors.grey.shade100),
+                      separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade100),
                       itemBuilder: (ctx, i) {
                         final item = order.itemsList[i];
+                        final hasImage = item.imageUrl != null && item.imageUrl!.trim().isNotEmpty;
+                        final hasNote = item.note != null && item.note!.trim().isNotEmpty;
+                        final hasDesc = item.description != null && item.description!.trim().isNotEmpty;
+                        final hasOptions = item.options != null && item.options!.isNotEmpty;
+                        final totalItemPrice = item.price * item.count;
+
                         return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          child: Row(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1EDFC),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '${item.count}x',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
-                                    color: Color(0xFF2B0F6B),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Color(0xFF1E293B)),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Ürün Görseli (Varsa göster)
+                                  if (hasImage) ...[
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.network(
+                                        item.imageUrl!,
+                                        width: 54,
+                                        height: 54,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (context, error, stackTrace) => Container(
+                                          width: 54,
+                                          height: 54,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF1EDFC),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: const Icon(
+                                            Icons.fastfood_rounded,
+                                            color: Color(0xFF2B0F6B),
+                                            size: 24,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    if (item.note != null && item.note!.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Not: ${item.note}',
-                                        style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: Colors.amber.shade900),
+                                    const SizedBox(width: 12),
+                                  ],
+
+                                  // Adet Rozeti (Görsel yoksa burada öne çıkar)
+                                  if (!hasImage) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1EDFC),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: const Color(0xFFD8CCF6)),
+                                      ),
+                                      child: Text(
+                                        '${item.count}x',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 13,
+                                          color: Color(0xFF2B0F6B),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+
+                                  // İsim ve Fiyat Bilgileri
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            if (hasImage) ...[
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                margin: const EdgeInsets.only(right: 6),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFF1EDFC),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  '${item.count}x',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 11.5,
+                                                    color: Color(0xFF2B0F6B),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                item.name,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14.5,
+                                                  color: Color(0xFF0F172A),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (item.price > 0) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            'Birim: ${item.price.toStringAsFixed(2)} TMT ${item.count > 1 ? "• Toplam ${item.count} Adet" : ""}',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ],
+                                        if (hasDesc) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            item.description!,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+
+                                  // Toplam Ürün Fiyatı
+                                  if (totalItemPrice > 0) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${totalItemPrice.toStringAsFixed(2)} TMT',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14.5,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+
+                              // Seçenekler / Ekstra İstekler (Varsa)
+                              if (hasOptions) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: item.options!.map((opt) {
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade100,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: Colors.grey.shade300),
+                                      ),
+                                      child: Text(
+                                        opt.toString(),
+                                        style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+
+                              // Gelen Açıklama / Müşterinin Özel Notu (Açık Açık ve Dikkat Çekici)
+                              if (hasNote) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(
+                                        Icons.comment_rounded,
+                                        size: 15,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: RichText(
+                                          text: TextSpan(
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: Color(0xFF92400E),
+                                            ),
+                                            children: [
+                                              const TextSpan(
+                                                text: 'Gelen Not / Açıklama: ',
+                                                style: TextStyle(fontWeight: FontWeight.w700),
+                                              ),
+                                              TextSpan(
+                                                text: item.note!,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF78350F),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              if (item.price > 0)
-                                Text(
-                                  '${(item.price * item.count).toStringAsFixed(2)} TMT',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
-                                ),
+                              ],
                             ],
                           ),
                         );

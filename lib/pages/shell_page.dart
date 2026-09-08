@@ -76,7 +76,7 @@ class ShellPage extends StatelessWidget {
           borderRadius: BorderRadius.circular(30),
           color: const Color(0xFF5D3EBC),
           child: InkWell(
-            onTap: () => dataProvider.enableAudio(),
+            onTap: () => dataProvider.testSound(),
             borderRadius: BorderRadius.circular(30),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -152,25 +152,59 @@ class ShellPage extends StatelessWidget {
             ),
             centerTitle: true,
           actions: [
+            // Bell & Sound Test button
+            IconButton(
+              tooltip: dataProvider.isAudioEnabled ? t('bell_test') : t('bell_sound_off'),
+              icon: Icon(
+                dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
+                color: dataProvider.isAudioEnabled ? const Color(0xFFFFD500) : Colors.white60,
+                size: 24,
+              ),
+              onPressed: () {
+                dataProvider.testSound();
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: const Color(0xFF2B0F6B),
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    content: Row(
+                      children: [
+                        const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            t('bell_test_playing'),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              },
+            ),
             Stack(
               alignment: Alignment.center,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
+                  icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 24),
                   onPressed: () => appProvider.setActivePage('orders'),
                 ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF97316),
-                      shape: BoxShape.circle,
+                if (dataProvider.orders.any((o) => o.type == 'new'))
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF97316),
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             const SizedBox(width: 4),

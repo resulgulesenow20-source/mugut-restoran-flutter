@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
+import '../providers/data_provider.dart';
 import '../translations/translations.dart';
 
 class AppSidebar extends StatelessWidget {
@@ -181,10 +182,74 @@ class AppSidebar extends StatelessWidget {
           // Footer & Logout
           Container(
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Colors.grey.shade100)),
+              border: Border(top: BorderSide(color: Colors.grey.shade200)),
             ),
             child: Column(
               children: [
+                // Sound & Notification Test Tile
+                Consumer<DataProvider>(
+                  builder: (context, dataProvider, _) {
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
+                        color: dataProvider.isAudioEnabled ? const Color(0xFF16A34A) : Colors.grey,
+                        size: 20,
+                      ),
+                      title: Text(
+                        dataProvider.isAudioEnabled ? t('bell_sound_on') : t('bell_sound_off'),
+                        style: TextStyle(
+                          color: dataProvider.isAudioEnabled ? const Color(0xFF16A34A) : Colors.grey,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      trailing: InkWell(
+                        onTap: () {
+                          dataProvider.testSound();
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: const Color(0xFF2B0F6B),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              content: Row(
+                                children: [
+                                  const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      t('bell_test_playing'),
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              duration: const Duration(seconds: 3),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            t('bell_test'),
+                            style: const TextStyle(
+                              color: Color(0xFF5D3EBC),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
                 // Logout Tile
                 ListTile(
                   leading: const Icon(Icons.logout, color: Colors.red),
@@ -208,7 +273,7 @@ class AppSidebar extends StatelessWidget {
                               Navigator.of(ctx).pop();
                               appProvider.handleLogout();
                             },
-                            child: const TextStyle(color: Colors.red) != null ? const Text('Çıkış', style: TextStyle(color: Colors.red)) : const Text('Çıkış'),
+                            child: const Text('Çıkış', style: TextStyle(color: Colors.red)),
                           ),
                         ],
                       ),

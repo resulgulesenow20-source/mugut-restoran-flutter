@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
+import '../services/alert_service.dart';
 
 class DataProvider extends ChangeNotifier {
   final String shopMugutId;
@@ -20,7 +22,8 @@ class DataProvider extends ChangeNotifier {
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   String? _lastPlayedOrderId;
-  bool _isAudioEnabled = false;
+  bool _isAudioEnabled = true;
+  bool _initialLoadDone = false;
 
   List<OrderModel> get orders => _orders;
   List<MenuItemModel> get menuItems => _menuItems;
@@ -40,14 +43,70 @@ class DataProvider extends ChangeNotifier {
   ];
 
   DataProvider({required this.shopMugutId, required this.shopPhone}) {
+    _loadAudioPreference();
+    _setupAlerts();
     _startListeners();
   }
 
-  void enableAudio() {
-    _isAudioEnabled = true;
-    // Play a brief silent note to unlock audio on browsers
-    _audioPlayer.play(UrlSource('https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3'), volume: 0.0);
+  Future<void> _loadAudioPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _isAudioEnabled = prefs.getBool('restaurant_audio_alerts_enabled') ?? true;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setAudioEnabled(bool enabled) async {
+    _isAudioEnabled = enabled;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('restaurant_audio_alerts_enabled', enabled);
+    } catch (_) {}
+    if (enabled) {
+      AlertService.unlockAudio();
+    }
+  }
+
+  void enableAudio() {
+    setAudioEnabled(true);
+  }
+
+  void toggleAudio() {
+    setAudioEnabled(!_isAudioEnabled);
+  }
+
+  void _setupAlerts() {
+    AlertService.setTabResumedCallback(() {
+      AlertService.stopTitleBlink();
+      recheckConnection();
+    });
+    AlertService.requestWakeLock();
+  }
+
+  void recheckConnection() {
+    try {
+      FirebaseFirestore.instance.enableNetwork();
+    } catch (e) {
+      debugPrint("Firestore enableNetwork error: $e");
+    }
+  }
+
+  Future<void> testSound() async {
+    enableAudio();
+    AlertService.unlockAudio();
+    AlertService.playChime();
+
+    try {
+      final perm = await AlertService.requestNotificationPermission();
+      if (perm == 'granted') {
+        AlertService.showNotification(
+          title: '🔔 Test: Sipariş Zili Çalıyor',
+          body: 'Ses ve bildirim sistemi başarıyla test edildi! Siparişler arka planda dahi ötecektir.',
+          orderId: 'test_${DateTime.now().millisecondsSinceEpoch}',
+        );
+      }
+    } catch (_) {}
   }
 
   void _startListeners() {
@@ -77,12 +136,33 @@ class DataProvider extends ChangeNotifier {
 
       _orders = ordersList;
 
-      // Check for new orders to play sound
-      if (_orders.isNotEmpty) {
-        final newestOrder = _orders.first;
-        if (newestOrder.type == 'new' && newestOrder.firestoreId != _lastPlayedOrderId) {
-          _lastPlayedOrderId = newestOrder.firestoreId;
-          _playNotificationSound();
+      // Check for new orders to play sound and trigger alert
+      if (!_initialLoadDone) {
+        _initialLoadDone = true;
+        if (_orders.isNotEmpty) {
+          _lastPlayedOrderId = _orders.first.firestoreId;
+        }
+      } else {
+        OrderModel? alertOrder;
+        for (var change in snapshot.docChanges) {
+          if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
+            final data = change.doc.data();
+            if (data != null && data['type'] == 'new' && change.doc.id != _lastPlayedOrderId) {
+              _lastPlayedOrderId = change.doc.id;
+              alertOrder = OrderModel.fromMap(data, change.doc.id);
+              break;
+            }
+          }
+        }
+
+        if (alertOrder != null) {
+          _triggerNewOrderAlert(alertOrder);
+        } else if (_orders.isNotEmpty) {
+          final newestOrder = _orders.first;
+          if (newestOrder.type == 'new' && newestOrder.firestoreId != _lastPlayedOrderId) {
+            _lastPlayedOrderId = newestOrder.firestoreId;
+            _triggerNewOrderAlert(newestOrder);
+          }
         }
       }
 
@@ -125,17 +205,39 @@ class DataProvider extends ChangeNotifier {
     });
   }
 
-  void _playNotificationSound() async {
+  void _triggerNewOrderAlert(OrderModel order) {
     if (!_isAudioEnabled) return;
+
+    // 1. Synthesized loud brass restaurant chime (100% offline & reliable)
+    AlertService.playChime();
+
+    // 2. Secondary audio player backup
     try {
-      await _audioPlayer.stop();
-      await _audioPlayer.play(
+      _audioPlayer.stop();
+      _audioPlayer.play(
         UrlSource('https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3'),
         volume: 1.0,
       );
-    } catch (e) {
-      debugPrint("Audio playback error: $e");
-    }
+    } catch (_) {}
+
+    // 3. System desktop/mobile notification
+    final orderNum = order.id.isNotEmpty
+        ? order.id
+        : (order.firestoreId.length > 6 ? order.firestoreId.substring(0, 6) : order.firestoreId);
+    final title = '🔔 Yeni Sipariş Geldi! #$orderNum';
+    final customer = order.customer.isNotEmpty ? order.customer : 'Müşteri';
+    final total = order.total.isNotEmpty ? '${order.total} TMT' : '';
+    final address = order.address.isNotEmpty ? order.address : '';
+    final body = '$customer • $total\n$address';
+
+    AlertService.showNotification(
+      title: title,
+      body: body,
+      orderId: order.firestoreId,
+    );
+
+    // 4. Start flashing title in background tabs
+    AlertService.startTitleBlink('🔔 (#$orderNum) YENİ SİPARİŞ!');
   }
 
   Future<void> handleOrderAction(String firestoreId, String action, {String? courierName}) async {

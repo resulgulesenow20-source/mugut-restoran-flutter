@@ -42,8 +42,15 @@ class AppTranslations {
       'dashboard_open': "AÇIK",
       'dashboard_closed': "KAPALI",
       'dashboard_my_courier': "Kendi Kuryem",
-      'dashboard_platform': "Platform Kuryesi",
       'shell_audio': "SESLİ BİLDİRİMLERE İZİN VER",
+      'bell_test': "Sipariş Zilini Test Et",
+      'bell_test_playing': "🔔 Sipariş zili çalıyor...",
+      'bell_permission_btn': "Masaüstü Bildirimlerine İzin Ver",
+      'bell_permission_granted': "Bildirimler ve ses aktif!",
+      'bell_settings_title': "Sipariş Sesi ve Bildirimleri",
+      'bell_bg_info': "Sekme arka plandayken veya simge durumundayken yeni sipariş geldiğinde zil çalar ve ekranda bildirim çıkar.",
+      'bell_sound_on': "Sipariş Sesi Açık",
+      'bell_sound_off': "Sipariş Sesi Kapalı",
 
       // General & Auth
       'login_title': "mugtgelsin",
@@ -287,6 +294,14 @@ class AppTranslations {
       'dashboard_my_courier': "Öz kuryerim",
       'dashboard_platform': "Platforma kuryeri",
       'shell_audio': "⚡ SESLI DUÝDURMA RUGSAT BER",
+      'bell_test': "Sargyt Jaňyny Barlamak",
+      'bell_test_playing': "🔔 Sargyt jaňy kakylýar...",
+      'bell_permission_btn': "Brauzer Duýduryşlaryna Rugsat Ber",
+      'bell_permission_granted': "Duýduryşlar we ses işjeň!",
+      'bell_settings_title': "Sargyt Sesi we Duýduryşlar",
+      'bell_bg_info': "Sahypa aşakda ýa-da gizlin wagty täze sargyt gelse ses çalar we bildiriş geler.",
+      'bell_sound_on': "Sargyt Sesi Açyk",
+      'bell_sound_off': "Sargyt Sesi Ýapyk",
 
       // General & Auth
       'login_title': "mugtgelsin",
@@ -531,6 +546,14 @@ class AppTranslations {
       'dashboard_my_courier': "Свой курьер",
       'dashboard_platform': "Курьер платформы",
       'shell_audio': "⚡ РАЗРЕШИТЬ ЗВУКОВЫЕ УВЕДОМЛЕНИЯ",
+      'bell_test': "Проверить звонок заказа",
+      'bell_test_playing': "🔔 Звонок заказа звенит...",
+      'bell_permission_btn': "Разрешить уведомления браузера",
+      'bell_permission_granted': "Уведомления и звук активны!",
+      'bell_settings_title': "Звук и уведомления о заказах",
+      'bell_bg_info': "При поступлении нового заказа в фоновом режиме раздастся сигнал и появится всплывающее уведомление.",
+      'bell_sound_on': "Звук заказов включен",
+      'bell_sound_off': "Звук заказов выключен",
 
       // General & Auth
       'login_title': "mugtgelsin",

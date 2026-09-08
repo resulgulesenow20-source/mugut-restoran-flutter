@@ -26,6 +26,8 @@ self.addEventListener('message', (event) => {
       tag: orderId || ('order-' + Date.now()),
       renotify: true,
       requireInteraction: true,
+      silent: false,
+      sound: 'order_ringtone.wav',
       vibrate: [500, 200, 500, 200, 800, 300, 1000],
       data: {
         url: self.location.origin,
@@ -79,6 +81,8 @@ self.addEventListener('push', (event) => {
     tag: data.orderId || ('order-' + Date.now()),
     renotify: true,
     requireInteraction: true,
+    silent: false,
+    sound: 'order_ringtone.wav',
     vibrate: [500, 200, 500, 200, 800, 300, 1000],
     data: {
       url: self.location.origin

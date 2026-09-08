@@ -231,17 +231,24 @@ class DataProvider extends ChangeNotifier {
   void _triggerNewOrderAlert(OrderModel order) {
     if (!_isAudioEnabled) return;
 
-    // 1. Synthesized loud brass restaurant chime (100% offline & reliable)
+    // 1. Play user custom order ringtone through Web Audio & HTML5 Audio
     AlertService.playChime();
 
-    // 2. Secondary audio player backup
+    // 2. Secondary audio player backup with user's order_ringtone
     try {
       _audioPlayer.stop();
       _audioPlayer.play(
-        UrlSource('https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3'),
+        AssetSource('audio/order_ringtone.wav'),
         volume: 1.0,
       );
-    } catch (_) {}
+    } catch (_) {
+      try {
+        _audioPlayer.play(
+          UrlSource('order_ringtone.wav'),
+          volume: 1.0,
+        );
+      } catch (_) {}
+    }
 
     // 3. System desktop/mobile notification
     final orderNum = order.id.isNotEmpty

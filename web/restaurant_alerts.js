@@ -1,6 +1,7 @@
 // mugtgelsin Restaurant Web Audio & Notification Engine
-// Provides 100% offline, zero-network-dependent audio alerts, Service Worker background notifications,
-// and MediaSession background keep-alive.
+// Plays the user's custom order_ringtone.wav / order_ringtone.m4a directly on order arrival,
+// manages Service Worker notifications with custom sound & vibration,
+// and maintains MediaSession background keep-alive.
 
 (function() {
   let audioCtx = null;
@@ -11,19 +12,41 @@
   let isBlinking = false;
   let keepAliveAudio = null;
   let isKeepAliveRunning = false;
+  let customAudioEl = null;
 
-  // 1. Register Service Worker
+  // 1. Register Service Worker for robust background notifications & PWA
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=20260908_v3').then((reg) => {
-        console.log('[RestaurantAlerts] Service Worker registered with scope:', reg.scope);
+      navigator.serviceWorker.register('sw.js?v=20260908_v4').then((reg) => {
+        console.log('[RestaurantAlerts] Service Worker registered:', reg.scope);
       }).catch((err) => {
         console.warn('[RestaurantAlerts] Service Worker registration failed:', err);
       });
     });
   }
 
-  // 2. AudioContext initialization
+  // 2. Preload user custom order ringtone audio element
+  function initCustomAudio() {
+    if (!customAudioEl) {
+      customAudioEl = document.createElement('audio');
+      customAudioEl.id = 'restaurantOrderAudio';
+      customAudioEl.preload = 'auto';
+
+      const sWav = document.createElement('source');
+      sWav.src = 'order_ringtone.wav?v=20260908_v1';
+      sWav.type = 'audio/wav';
+      customAudioEl.appendChild(sWav);
+
+      const sM4a = document.createElement('source');
+      sM4a.src = 'order_ringtone.m4a?v=20260908_v1';
+      sM4a.type = 'audio/mp4';
+      customAudioEl.appendChild(sM4a);
+
+      document.body.appendChild(customAudioEl);
+    }
+  }
+
+  // 3. AudioContext initialization
   function getAudioContext() {
     if (!audioCtx) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -34,7 +57,7 @@
     return audioCtx;
   }
 
-  // 3. Background Keep-Alive Audio (MediaSession keeps mobile tab awake in background)
+  // 4. Background Keep-Alive Audio (MediaSession keeps mobile tab awake in background)
   function enableBackgroundKeepAlive() {
     if (isKeepAliveRunning) return;
     try {
@@ -71,8 +94,15 @@
   }
   window.enableBackgroundKeepAlive = enableBackgroundKeepAlive;
 
-  // 4. Auto-unlock audio on any user gesture
+  // 5. Auto-unlock audio on any user gesture
   function unlockAudio() {
+    initCustomAudio();
+    if (customAudioEl) {
+      try {
+        customAudioEl.load();
+      } catch (e) {}
+    }
+
     const ctx = getAudioContext();
     if (ctx) {
       if (ctx.state === 'suspended') {
@@ -96,7 +126,7 @@
     window.addEventListener(evt, unlockAudio, { passive: true });
   });
 
-  // 5. Synthesizer helper for brass service bell
+  // Synthesizer helper fallback if audio file fails
   function strikeBell(ctx, freq, startTime, duration, masterGain) {
     const osc1 = ctx.createOscillator();
     const g1 = ctx.createGain();
@@ -119,50 +149,44 @@
     g2.connect(ctx.destination);
     osc2.start(startTime);
     osc2.stop(startTime + duration);
-
-    const osc3 = ctx.createOscillator();
-    const g3 = ctx.createGain();
-    osc3.type = 'sine';
-    osc3.frequency.setValueAtTime(freq * 4.2, startTime);
-    g3.gain.setValueAtTime(masterGain * 0.30, startTime);
-    g3.gain.exponentialRampToValueAtTime(0.0001, startTime + (duration * 0.35));
-    osc3.connect(g3);
-    g3.connect(ctx.destination);
-    osc3.start(startTime);
-    osc3.stop(startTime + duration);
   }
 
-  // Play loud, multi-tone restaurant bell
-  window.playRestaurantChime = function() {
+  function playSynthesizedBell() {
     try {
       const ctx = getAudioContext();
-      if (!ctx) {
-        console.warn('[RestaurantAlerts] No AudioContext available');
-        return;
-      }
-
-      if (ctx.state === 'suspended') {
-        ctx.resume();
-      }
-
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
       const now = ctx.currentTime;
-      console.log('[RestaurantAlerts] Playing restaurant chime at', now);
-
-      // Cycle 1: Crisp, bright 3-tone service bell
-      strikeBell(ctx, 1046.50, now + 0.05, 0.7, 0.95); // C6
-      strikeBell(ctx, 1318.51, now + 0.35, 0.8, 1.0);  // E6
-      strikeBell(ctx, 1567.98, now + 0.68, 1.4, 1.0);  // G6
-
-      // Cycle 2: Repeat chime pattern after 1.5s
+      strikeBell(ctx, 1046.50, now + 0.05, 0.7, 0.95);
+      strikeBell(ctx, 1318.51, now + 0.35, 0.8, 1.0);
+      strikeBell(ctx, 1567.98, now + 0.68, 1.4, 1.0);
       strikeBell(ctx, 1046.50, now + 1.55, 0.7, 0.95);
       strikeBell(ctx, 1318.51, now + 1.85, 0.8, 1.0);
       strikeBell(ctx, 1567.98, now + 2.18, 1.6, 1.0);
+    } catch (e) {}
+  }
 
-      // Cycle 3: Final loud alert chime after 3.2s
-      strikeBell(ctx, 1318.51, now + 3.20, 0.8, 1.0);
-      strikeBell(ctx, 1760.00, now + 3.50, 1.8, 1.0);  // A6
+  // Play user custom order ringtone (order_ringtone.wav)
+  window.playRestaurantChime = function() {
+    try {
+      console.log('[RestaurantAlerts] Playing user custom order_ringtone.wav');
+      initCustomAudio();
 
-      // Vibration for mobile devices
+      if (customAudioEl) {
+        customAudioEl.currentTime = 0;
+        customAudioEl.volume = 1.0;
+        const p = customAudioEl.play();
+        if (p !== undefined) {
+          p.catch(err => {
+            console.warn('[RestaurantAlerts] Custom audio play error, falling back to synth:', err);
+            playSynthesizedBell();
+          });
+        }
+      } else {
+        playSynthesizedBell();
+      }
+
+      // Vibration on supported mobile devices
       if ('vibrate' in navigator) {
         try {
           navigator.vibrate([500, 200, 500, 200, 800, 300, 1000]);
@@ -170,6 +194,7 @@
       }
     } catch (err) {
       console.error('[RestaurantAlerts] playRestaurantChime error:', err);
+      playSynthesizedBell();
     }
   };
 
@@ -181,6 +206,7 @@
     }
     try {
       enableBackgroundKeepAlive();
+      initCustomAudio();
       const permission = await Notification.requestPermission();
       console.log('[RestaurantAlerts] Notification permission:', permission);
       return permission;
@@ -196,7 +222,7 @@
     return Notification.permission;
   };
 
-  // Show system desktop/mobile notification (via Service Worker or window Notification)
+  // Show system desktop/mobile notification with custom sound
   window.showOrderNotification = function(title, body, orderId) {
     try {
       if (!('Notification' in window)) return;
@@ -226,6 +252,7 @@
             tag: notifTag,
             renotify: true,
             requireInteraction: true,
+            sound: 'order_ringtone.wav',
             vibrate: [500, 200, 500, 200, 800, 300, 1000]
           });
         }).catch(() => {
@@ -248,6 +275,7 @@
         tag: orderId,
         renotify: true,
         requireInteraction: true,
+        sound: 'order_ringtone.wav',
         silent: false
       });
       notif.onclick = function() {
@@ -316,5 +344,5 @@
     }
   });
 
-  console.log('[RestaurantAlerts] Engine initialized v3');
+  console.log('[RestaurantAlerts] Engine initialized v4 with custom order_ringtone');
 })();

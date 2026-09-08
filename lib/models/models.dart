@@ -124,6 +124,12 @@ class OrderModel {
   final double? latitude;
   final double? longitude;
   final List<dynamic>? rawItems;
+  final String? floor;
+  final String? doorNo;
+  final String? buildingNo;
+  final String? street;
+  final String? district;
+  final String? city;
 
   OrderModel({
     required this.id,
@@ -144,7 +150,49 @@ class OrderModel {
     this.latitude,
     this.longitude,
     this.rawItems,
+    this.floor,
+    this.doorNo,
+    this.buildingNo,
+    this.street,
+    this.district,
+    this.city,
   });
+
+  OrderModel copyWith({
+    String? floor,
+    String? doorNo,
+    String? buildingNo,
+    String? street,
+    String? district,
+    String? city,
+  }) {
+    return OrderModel(
+      id: id,
+      firestoreId: firestoreId,
+      type: type,
+      customer: customer,
+      customerUid: customerUid,
+      summary: summary,
+      address: address,
+      total: total,
+      payment: payment,
+      platform: platform,
+      contact: contact,
+      time: time,
+      status: status,
+      courierName: courierName,
+      timestamp: timestamp,
+      latitude: latitude,
+      longitude: longitude,
+      rawItems: rawItems,
+      floor: floor ?? this.floor,
+      doorNo: doorNo ?? this.doorNo,
+      buildingNo: buildingNo ?? this.buildingNo,
+      street: street ?? this.street,
+      district: district ?? this.district,
+      city: city ?? this.city,
+    );
+  }
 
   List<OrderItemModel> get itemsList {
     if (rawItems != null && rawItems!.isNotEmpty) {
@@ -222,6 +270,12 @@ class OrderModel {
       courierName: map['courier_name']?.toString(),
       timestamp: map['createdAt'] as Timestamp?,
       rawItems: map['items'] is List ? (map['items'] as List) : (map['order_items'] is List ? (map['order_items'] as List) : null),
+      floor: map['floor']?.toString() ?? map['kat']?.toString() ?? map['gat']?.toString(),
+      doorNo: map['doorNo']?.toString() ?? map['daire']?.toString() ?? map['daireNo']?.toString() ?? map['door_no']?.toString() ?? map['kapy']?.toString(),
+      buildingNo: map['buildingNo']?.toString() ?? map['bina']?.toString() ?? map['binaNo']?.toString() ?? map['building_no']?.toString(),
+      street: map['street']?.toString() ?? map['koche']?.toString() ?? map['cadde']?.toString() ?? map['sokak']?.toString(),
+      district: map['district']?.toString() ?? map['etrap']?.toString() ?? map['ilce']?.toString(),
+      city: map['city']?.toString() ?? map['saher']?.toString() ?? map['sehir']?.toString(),
     );
   }
 }

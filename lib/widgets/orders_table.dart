@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/models.dart';
 import '../providers/data_provider.dart';
 import '../providers/app_provider.dart';
@@ -318,6 +319,20 @@ class OrdersTableWidget extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   _buildPaymentPill(order.payment),
+                                  if (order.floor?.isNotEmpty == true || order.doorNo?.isNotEmpty == true) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEDE9FE),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'K:${order.floor ?? '-'} D:${order.doorNo ?? '-'}',
+                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9)),
+                                      ),
+                                    ),
+                                  ],
                                   if (order.courierName != null && order.courierName!.isNotEmpty) ...[
                                     const SizedBox(width: 6),
                                     Container(
@@ -639,7 +654,7 @@ class OrdersTableWidget extends StatelessWidget {
   }
 }
 
-class _OrderDetailsModal extends StatelessWidget {
+class _OrderDetailsModal extends StatefulWidget {
   final OrderModel order;
   final Function(String orderId, String action, {String? courierName}) onAction;
   final Function(OrderModel order) onSelectCourier;
@@ -654,6 +669,116 @@ class _OrderDetailsModal extends StatelessWidget {
     required this.isMobile,
   });
 
+  @override
+  State<_OrderDetailsModal> createState() => _OrderDetailsModalState();
+
+  static Widget buildDetailField(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: Colors.grey.shade400, size: 16),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OrderDetailsModalState extends State<_OrderDetailsModal> {
+  String? _displayFloor;
+  String? _displayDoorNo;
+  String? _displayBuildingNo;
+  bool _isLoadingAddress = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayFloor = widget.order.floor;
+    _displayDoorNo = widget.order.doorNo;
+    _displayBuildingNo = widget.order.buildingNo;
+
+    if ((_displayFloor == null || _displayFloor!.isEmpty) &&
+        (_displayDoorNo == null || _displayDoorNo!.isEmpty)) {
+      _fetchAddressDetails();
+    }
+  }
+
+  Future<void> _fetchAddressDetails() async {
+    final uid = widget.order.customerUid;
+    if (uid == null || uid.isEmpty) return;
+
+    if (mounted) setState(() => _isLoadingAddress = true);
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('addresses')
+          .get();
+
+      if (snap.docs.isEmpty) {
+        if (mounted) setState(() => _isLoadingAddress = false);
+        return;
+      }
+
+      QueryDocumentSnapshot<Map<String, dynamic>>? matchedDoc;
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final full = (data['fullAddress'] ?? '').toString();
+        if (full.isNotEmpty && widget.order.address.contains(full)) {
+          matchedDoc = doc;
+          break;
+        }
+      }
+      matchedDoc ??= snap.docs.firstWhere(
+        (d) => d.data()['isDefault'] == true,
+        orElse: () => snap.docs.first,
+      );
+
+      final data = matchedDoc.data();
+      final floor = data['floor']?.toString() ?? '';
+      final doorNo = data['doorNo']?.toString() ?? '';
+      final buildingNo = data['buildingNo']?.toString() ?? '';
+      final street = data['street']?.toString() ?? '';
+
+      if (mounted) {
+        setState(() {
+          _displayFloor = floor;
+          _displayDoorNo = doorNo;
+          _displayBuildingNo = buildingNo;
+          _isLoadingAddress = false;
+        });
+
+        // Cache into Emirler document in Firestore
+        try {
+          await FirebaseFirestore.instance.collection('Emirler').doc(widget.order.firestoreId).update({
+            if (floor.isNotEmpty) 'floor': floor,
+            if (doorNo.isNotEmpty) 'doorNo': doorNo,
+            if (buildingNo.isNotEmpty) 'buildingNo': buildingNo,
+            if (street.isNotEmpty) 'street': street,
+          });
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint("Error fetching customer address details: $e");
+      if (mounted) setState(() => _isLoadingAddress = false);
+    }
+  }
+
   Future<void> _makeCall(String phone) async {
     final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
     if (clean.isEmpty) return;
@@ -665,8 +790,43 @@ class _OrderDetailsModal extends StatelessWidget {
     } catch (_) {}
   }
 
+  Widget _buildAddressBadge(IconData icon, String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 5),
+          RichText(
+            text: TextSpan(
+              style: TextStyle(fontSize: 12.5, color: color),
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final order = widget.order;
+    final isMobile = widget.isMobile;
     final containerRadius = isMobile
         ? const BorderRadius.vertical(top: Radius.circular(20))
         : BorderRadius.circular(16);
@@ -831,6 +991,57 @@ class _OrderDetailsModal extends StatelessWidget {
                             ),
                           ],
                         ),
+
+                        // Kat, Daire, Bina Badges
+                        if ((_displayFloor?.isNotEmpty == true) ||
+                            (_displayDoorNo?.isNotEmpty == true) ||
+                            (_displayBuildingNo?.isNotEmpty == true)) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (_displayBuildingNo?.isNotEmpty == true)
+                                _buildAddressBadge(
+                                  Icons.business_rounded,
+                                  'Bina',
+                                  _displayBuildingNo!,
+                                  const Color(0xFF2563EB),
+                                ),
+                              if (_displayFloor?.isNotEmpty == true)
+                                _buildAddressBadge(
+                                  Icons.layers_rounded,
+                                  'Kat',
+                                  _displayFloor!,
+                                  const Color(0xFF7C3AED),
+                                ),
+                              if (_displayDoorNo?.isNotEmpty == true)
+                                _buildAddressBadge(
+                                  Icons.meeting_room_rounded,
+                                  'Daire',
+                                  _displayDoorNo!,
+                                  const Color(0xFF0D9488),
+                                ),
+                            ],
+                          ),
+                        ] else if (_isLoadingAddress) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 12,
+                                height: 12,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey.shade400),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Kat ve daire bilgisi kontrol ediliyor...',
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                              ),
+                            ],
+                          ),
+                        ],
+
                         if (order.latitude != null && order.longitude != null) ...[
                           const SizedBox(height: 12),
                           ClipRRect(
@@ -900,16 +1111,16 @@ class _OrderDetailsModal extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Expanded(child: buildDetailField(Icons.access_time_rounded, 'SİPARİŞ ZAMANI', order.time)),
-                            Expanded(child: buildDetailField(Icons.credit_card_rounded, 'ÖDEME TÜRÜ', order.payment)),
+                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.access_time_rounded, 'SİPARİŞ ZAMANI', order.time)),
+                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.credit_card_rounded, 'ÖDEME TÜRÜ', order.payment)),
                           ],
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Expanded(child: buildDetailField(Icons.storefront_rounded, 'PLATFORM', order.platform)),
+                            Expanded(child: _OrderDetailsModal.buildDetailField(Icons.storefront_rounded, 'PLATFORM', order.platform)),
                             Expanded(
-                              child: buildDetailField(
+                              child: _OrderDetailsModal.buildDetailField(
                                 Icons.directions_bike_rounded,
                                 'KURYE',
                                 order.courierName?.isNotEmpty == true ? order.courierName! : 'Henüz atanmadı',
@@ -1105,6 +1316,7 @@ class _OrderDetailsModal extends StatelessWidget {
   }
 
   Widget _buildActionButtons(BuildContext context) {
+    final order = widget.order;
     if (order.type == 'delivered') {
       return Container(
         width: double.infinity,
@@ -1168,7 +1380,7 @@ class _OrderDetailsModal extends StatelessWidget {
               ),
               onPressed: () {
                 Navigator.pop(context);
-                onAction(order.firestoreId, 'accept');
+                widget.onAction(order.firestoreId, 'accept');
               },
             ),
           ),
@@ -1184,7 +1396,7 @@ class _OrderDetailsModal extends StatelessWidget {
               ),
               onPressed: () {
                 Navigator.pop(context);
-                onReject(order);
+                widget.onReject(order);
               },
             ),
           ),
@@ -1208,7 +1420,7 @@ class _OrderDetailsModal extends StatelessWidget {
               ),
               onPressed: () {
                 Navigator.pop(context);
-                onSelectCourier(order);
+                widget.onSelectCourier(order);
               },
             ),
           ),
@@ -1232,7 +1444,7 @@ class _OrderDetailsModal extends StatelessWidget {
               ),
               onPressed: () {
                 Navigator.pop(context);
-                onAction(order.firestoreId, 'accept');
+                widget.onAction(order.firestoreId, 'accept');
               },
             ),
           ),
@@ -1249,32 +1461,6 @@ class _OrderDetailsModal extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: const Text('Kapat', style: TextStyle(fontWeight: FontWeight.bold)),
-    );
-  }
-
-  static Widget buildDetailField(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: Colors.grey.shade400, size: 16),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

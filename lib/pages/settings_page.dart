@@ -496,6 +496,13 @@ class _SettingsPageState extends State<SettingsPage> {
     final lang = appProvider.language;
     String t(String key) => AppTranslations.translate(key, appProvider.language);
 
+    if (shop != null && shop.restaurantName.isNotEmpty && _nameController.text != shop.restaurantName) {
+      _nameController.text = shop.restaurantName;
+    }
+    if (shop != null && shop.phone.isNotEmpty && _phoneController.text != shop.phone) {
+      _phoneController.text = shop.phone;
+    }
+
     return Container(
       color: const Color(0xFFF8FAFC),
       child: SingleChildScrollView(

@@ -415,8 +415,8 @@ class _CourierPageState extends State<CourierPage> {
                         OrdersTableWidget.showOrderDetails(
                           context,
                           order,
-                          onAction: (orderId, action, {courierName}) async {
-                            await dataProvider.handleOrderAction(orderId, action, courierName: courierName);
+                          onAction: (orderId, action, {courierName, reason}) async {
+                            await dataProvider.handleOrderAction(orderId, action, courierName: courierName, reason: reason);
                           },
                         );
                       },
@@ -630,8 +630,8 @@ class _CourierPageState extends State<CourierPage> {
                                 OrdersTableWidget.showOrderDetails(
                                   context,
                                   o,
-                                  onAction: (orderId, action, {courierName}) async {
-                                    await Provider.of<DataProvider>(context, listen: false).handleOrderAction(orderId, action, courierName: courierName);
+                                  onAction: (orderId, action, {courierName, reason}) async {
+                                    await Provider.of<DataProvider>(context, listen: false).handleOrderAction(orderId, action, courierName: courierName, reason: reason);
                                   },
                                 );
                               },

@@ -474,7 +474,7 @@ class DataProvider extends ChangeNotifier {
     AlertService.startTitleBlink(order.isTaxiOrder ? '🚕 (#$orderNum) TÄZE TAKSI ÇAGYRYŞY!' : '🔔 (#$orderNum) TÄZE SARGYT!');
   }
 
-  Future<void> handleOrderAction(String firestoreId, String action, {String? courierName}) async {
+  Future<void> handleOrderAction(String firestoreId, String action, {String? courierName, String? reason}) async {
     final orderIndex = _orders.indexWhere((o) => o.firestoreId == firestoreId || o.id == firestoreId);
     final order = orderIndex != -1 ? _orders[orderIndex] : null;
 
@@ -499,10 +499,19 @@ class DataProvider extends ChangeNotifier {
       }
 
       try {
-        await FirebaseFirestore.instance.collection('TaksiSargytlar').doc(firestoreId).update({
+        final Map<String, dynamic> taxiUpdate = {
           'status': taxiStatus,
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        };
+        if (taxiStatus == 'cancelled') {
+          taxiUpdate['cancelledBy'] = 'driver';
+          taxiUpdate['cancelledAt'] = FieldValue.serverTimestamp();
+          if (reason != null && reason.trim().isNotEmpty) {
+            taxiUpdate['cancelReason'] = reason.trim();
+            taxiUpdate['cancellationReason'] = reason.trim();
+          }
+        }
+        await FirebaseFirestore.instance.collection('TaksiSargytlar').doc(firestoreId).update(taxiUpdate);
         return;
       } catch (e) {
         debugPrint("Error updating taxi ride status: $e");
@@ -551,6 +560,16 @@ class DataProvider extends ChangeNotifier {
           updateData['delivered_time'] = FieldValue.serverTimestamp();
         } else if (nextStatus == 'hazırlanıyor') {
           updateData['acceptedAt'] = FieldValue.serverTimestamp();
+        } else if (nextStatus == 'iptal edildi') {
+          updateData['cancelledAt'] = FieldValue.serverTimestamp();
+          updateData['cancelledBy'] = 'restaurant';
+          if (reason != null && reason.trim().isNotEmpty) {
+            updateData['cancelReason'] = reason.trim();
+            updateData['cancellationReason'] = reason.trim();
+            updateData['rejectReason'] = reason.trim();
+            updateData['iptalSebabi'] = reason.trim();
+            updateData['sebap'] = reason.trim();
+          }
         }
 
         final docRef = FirebaseFirestore.instance.collection('Emirler').doc(firestoreId);

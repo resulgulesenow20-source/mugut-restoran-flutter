@@ -559,9 +559,9 @@ class _HistoryPageState extends State<HistoryPage> {
           OrdersTableWidget.showOrderDetails(
             context,
             order,
-            onAction: (orderId, action, {courierName}) async {
+            onAction: (orderId, action, {courierName, reason}) async {
               try {
-                await dataProvider.handleOrderAction(orderId, action, courierName: courierName);
+                await dataProvider.handleOrderAction(orderId, action, courierName: courierName, reason: reason);
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

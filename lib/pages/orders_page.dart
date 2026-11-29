@@ -221,9 +221,9 @@ class _OrdersPageState extends State<OrdersPage> {
                     const SizedBox(height: 16),
                     OrdersTableWidget(
                       orders: filteredOrders,
-                      onAction: (orderId, action, {String? courierName}) async {
+                      onAction: (orderId, action, {String? courierName, String? reason}) async {
                         try {
-                          await dataProvider.handleOrderAction(orderId, action, courierName: courierName);
+                          await dataProvider.handleOrderAction(orderId, action, courierName: courierName, reason: reason);
                         } catch (e) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('Error: $e')),

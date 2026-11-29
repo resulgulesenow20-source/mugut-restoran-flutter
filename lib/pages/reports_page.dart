@@ -385,8 +385,8 @@ class _ReportsPageState extends State<ReportsPage> {
                         OrdersTableWidget.showOrderDetails(
                           context,
                           order,
-                          onAction: (orderId, action, {courierName}) async {
-                            await dataProvider.handleOrderAction(orderId, action, courierName: courierName);
+                          onAction: (orderId, action, {courierName, reason}) async {
+                            await dataProvider.handleOrderAction(orderId, action, courierName: courierName, reason: reason);
                           },
                         );
                       },

@@ -13,7 +13,7 @@ import 'package:latlong2/latlong.dart';
 
 class OrdersTableWidget extends StatefulWidget {
   final List<OrderModel> orders;
-  final Function(String orderId, String action, {String? courierName}) onAction;
+  final Function(String orderId, String action, {String? courierName, String? reason}) onAction;
 
   const OrdersTableWidget({
     super.key,
@@ -24,7 +24,7 @@ class OrdersTableWidget extends StatefulWidget {
   static void showOrderDetails(
     BuildContext context,
     OrderModel order, {
-    Function(String orderId, String action, {String? courierName})? onAction,
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
   }) {
     _OrdersTableWidgetState.showOrderDetails(context, order, onAction: onAction);
   }
@@ -779,7 +779,7 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
   static void showCourierSelectDialog(
     BuildContext context,
     OrderModel order, {
-    Function(String orderId, String action, {String? courierName})? onAction,
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
   }) {
     final dataProvider = Provider.of<DataProvider>(context, listen: false);
     showDialog(
@@ -886,26 +886,16 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
   static void confirmRejectOrderStatic(
     BuildContext context,
     OrderModel order, {
-    Function(String orderId, String action, {String? courierName})? onAction,
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
   }) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sargydy ýatyr'),
-        content: Text('${order.customer} müşderiniň sargydyny ýatyrmak isleýärsiňizmi?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Ýok'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              onAction?.call(order.firestoreId, 'reject');
-            },
-            child: const Text('Hawa, ýatyr', style: TextStyle(color: Colors.red)),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => _OrderCancelReasonDialog(
+        order: order,
+        onConfirm: (reason) {
+          onAction?.call(order.firestoreId, 'reject', reason: reason);
+        },
       ),
     );
   }
@@ -921,12 +911,12 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
   static void showOrderDetails(
     BuildContext context,
     OrderModel order, {
-    Function(String orderId, String action, {String? courierName})? onAction,
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
     Function(OrderModel order)? onSelectCourier,
     Function(OrderModel order)? onReject,
   }) {
     final isMobile = MediaQuery.of(context).size.width < 650;
-    final actionCallback = onAction ?? (id, action, {courierName}) {};
+    final actionCallback = onAction ?? (id, action, {courierName, reason}) {};
     final courierCallback = onSelectCourier ?? (o) {
       showCourierSelectDialog(context, o, onAction: actionCallback);
     };
@@ -975,7 +965,7 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
 
 class _OrderDetailsModal extends StatefulWidget {
   final OrderModel order;
-  final Function(String orderId, String action, {String? courierName}) onAction;
+  final Function(String orderId, String action, {String? courierName, String? reason}) onAction;
   final Function(OrderModel order) onSelectCourier;
   final Function(OrderModel order) onReject;
   final bool isMobile;
@@ -2685,3 +2675,278 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
     );
   }
 }
+
+class _OrderCancelReasonDialog extends StatefulWidget {
+  final OrderModel order;
+  final Function(String reason) onConfirm;
+
+  const _OrderCancelReasonDialog({
+    required this.order,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_OrderCancelReasonDialog> createState() => _OrderCancelReasonDialogState();
+}
+
+class _OrderCancelReasonDialogState extends State<_OrderCancelReasonDialog> {
+  int _selectedIndex = 0;
+  final TextEditingController _customReasonCtrl = TextEditingController();
+
+  final List<Map<String, String>> _reasons = [
+    {
+      'tm': 'Önümler / goşundylar tükendi (Stokda ýok)',
+      'ru': 'Товары / ингредиенты закончились (Нет на складе)',
+      'tr': 'Ürünler veya malzemeler tükendi (Stokta yok)',
+    },
+    {
+      'tm': 'Restoran häzir aşa meşgul (Sargyt kabul edip bilemzok)',
+      'ru': 'Ресторан сейчас сильно загружен (Не можем принять)',
+      'tr': 'Restoran şu an aşırı yoğun (Sipariş kabul edemiyoruz)',
+    },
+    {
+      'tm': 'Dükanyň iş wagty gutardy (Ýapylýarys)',
+      'ru': 'Рабочее время заведения закончилось (Закрываемся)',
+      'tr': 'İşletmenin mesai saati bitti (Kapanıyoruz)',
+    },
+    {
+      'tm': 'Müşderi bilen habarlaşyp bolmady (Jogap bermeýär)',
+      'ru': 'Не удалось связаться с клиентом (Не отвечает)',
+      'tr': 'Müşteriyle iletişim kurulamadı (Cevap vermiyor)',
+    },
+    {
+      'tm': 'Müşderiniň salgysy eltip bermek zolagyndan daşarda',
+      'ru': 'Адрес доставки клиента вне зоны обслуживания',
+      'tr': 'Müşteri adresi teslimat bölgesi dışında',
+    },
+    {
+      'tm': 'Beýleki sebäp (Öz sebäbiňizi ýazyň)',
+      'ru': 'Другая причина (Укажите свою причину)',
+      'tr': 'Diğer sebep (Kendi nedeninizi yazın)',
+    },
+  ];
+
+  @override
+  void dispose() {
+    _customReasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
+    final lang = appProvider.language;
+    final isRu = lang == 'ru';
+    final isTr = lang == 'tr';
+
+    String getReasonText(int index) {
+      final map = _reasons[index];
+      if (isRu) return map['ru'] ?? map['tm']!;
+      if (isTr) return map['tr'] ?? map['tm']!;
+      return map['tm']!;
+    }
+
+    final isOtherSelected = _selectedIndex == _reasons.length - 1;
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 8,
+      child: Container(
+        width: 480,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.cancel_outlined, color: Color(0xFFDC2626), size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu ? 'Отмена заказа' : (isTr ? 'Siparişi İptal Et' : 'Sargydy Ýatyrmak'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF1E293B)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '#${widget.order.id.length >= 5 ? widget.order.id.substring(0, 5).toUpperCase() : widget.order.id.toUpperCase()} • ${widget.order.customer}',
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Color(0xFF94A3B8), size: 20),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Info note
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline_rounded, color: Color(0xFFDC2626), size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isRu
+                            ? 'Выбранная причина будет показана клиенту на экране заказа в реальном времени.'
+                            : (isTr
+                                ? 'Seçilen iptal gerekçesi müşteriye sipariş takip ekranında anında gösterilecektir.'
+                                : 'Saýlanan ýatyrmak sebäbi müşderä sargyt yzarlaýyş ekranynda derrew görkeziler.'),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Text(
+                isRu
+                    ? 'Выберите причину отмены:'
+                    : (isTr ? 'İptal sebebini seçin:' : 'Ýatyrmagyň sebäbini saýlaň:'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF334155)),
+              ),
+              const SizedBox(height: 10),
+
+              // Options
+              ...List.generate(_reasons.length, (idx) {
+                final isSelected = _selectedIndex == idx;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: InkWell(
+                    onTap: () => setState(() => _selectedIndex = idx),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                            color: isSelected ? const Color(0xFFDC2626) : const Color(0xFF94A3B8),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              getReasonText(idx),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                color: isSelected ? const Color(0xFF991B1B) : const Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+
+              // Custom reason textfield if "other" is selected
+              if (isOtherSelected) ...[
+                const SizedBox(height: 4),
+                TextField(
+                  controller: _customReasonCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    hintText: isRu
+                        ? 'Укажите подробную причину отмены...'
+                        : (isTr ? 'Ayrıntılı iptal sebebini yazın...' : 'Ýatyrmagyň jikme-jik sebäbini ýazyň...'),
+                    hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFDC2626)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+
+              // Action buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      isRu ? 'Назад' : (isTr ? 'Vazgeç' : 'Bes et'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.cancel, size: 16),
+                    label: Text(
+                      isRu ? 'Отменить заказ' : (isTr ? 'İptal Et ve Bildir' : 'Ýatyr we Müşderä Ugrat'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      elevation: 0,
+                    ),
+                    onPressed: () {
+                      String finalReason = getReasonText(_selectedIndex);
+                      if (isOtherSelected) {
+                        final customText = _customReasonCtrl.text.trim();
+                        if (customText.isNotEmpty) {
+                          finalReason = customText;
+                        }
+                      }
+                      Navigator.pop(context);
+                      widget.onConfirm(finalReason);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+

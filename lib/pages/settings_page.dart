@@ -6,6 +6,8 @@ import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
 import '../widgets/brand_logo.dart';
 import '../translations/translations.dart';
+import '../models/models.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -265,7 +267,7 @@ class _SettingsPageState extends State<SettingsPage> {
             : '30-45 min';
 
         final settingsMap = {
-          'restaurantName': _nameController.text.trim(),
+          'restaurantName': appProvider.shopInfo?.restaurantName.isNotEmpty == true ? appProvider.shopInfo!.restaurantName : _nameController.text.trim(),
           'cuisineType': _cuisineController.text.trim(),
           if (appProvider.isTaxiMode) 'businessType': 'taxi',
           if (appProvider.isTaxiMode) 'isTaxi': true,
@@ -292,7 +294,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'city': _selectedCity,
           'deliveryDistricts': _selectedDistricts.isNotEmpty ? _selectedDistricts : [_selectedCity],
           'address': _addressController.text.trim(),
-          'phone': _phoneController.text.trim(),
+          'phone': appProvider.shopInfo?.phone.isNotEmpty == true ? appProvider.shopInfo!.phone : _phoneController.text.trim(),
           'instagram': _instagramController.text.trim(),
           'website': _websiteController.text.trim(),
           'deliveryTime': deliveryTimeStr,
@@ -319,6 +321,170 @@ class _SettingsPageState extends State<SettingsPage> {
         }
       }
     }
+  }
+
+  void _showRequestChangeDialog(BuildContext context, ShopModel? shop) {
+    if (shop == null) return;
+    final isRu = Provider.of<AppProvider>(context, listen: false).language == 'ru';
+    final nameCtrl = TextEditingController(text: shop.restaurantName);
+    final phoneCtrl = TextEditingController(text: shop.phone);
+    final reasonCtrl = TextEditingController();
+    bool isSubmitting = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDE9FE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.storefront_rounded, color: Color(0xFF6D28D9), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    isRu ? 'Запрос на изменение данных' : 'Maglumatlary Üýtgetmek Talaby',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFF6D28D9)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isRu
+                                  ? 'Имя ресторана и номер телефона защищены. Запрос поступит в панель администратора, после подтверждения данные обновятся автоматически.'
+                                  : 'Restoran ady we telefon belgisi howpsuzlyk üçin berkidilendir. Ugradylan talap admin paneline düşer we tassyklanyndan soň derrew täzelener.',
+                              style: const TextStyle(color: Color(0xFF475569), fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: isRu ? 'Новое название ресторана' : 'Täze Restoran / Mağaza Ady',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(Icons.business_rounded, size: 20),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: isRu ? 'Новый номер телефона' : 'Täze Telefon Belgisi',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(Icons.phone_rounded, size: 20),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reasonCtrl,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: isRu ? 'Причина / Примечание (необязательно)' : 'Sebäbi / Düşündiriş (Gerek bolsa)',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                child: Text(isRu ? 'Отмена' : 'Bes et', style: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
+              ),
+              ElevatedButton.icon(
+                icon: isSubmitting
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.send_rounded, size: 16),
+                label: Text(isRu ? 'Отправить запрос' : 'Talebi Ugrat'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6D28D9),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        final newName = nameCtrl.text.trim();
+                        final newPhone = phoneCtrl.text.trim();
+                        if (newName.isEmpty && newPhone.isEmpty) {
+                          return;
+                        }
+                        setDialogState(() => isSubmitting = true);
+                        try {
+                          await FirebaseFirestore.instance.collection('DukkanTalepleri').add({
+                            'shopId': shop.mugutId,
+                            'currentName': shop.restaurantName,
+                            'requestedName': newName,
+                            'currentPhone': shop.phone,
+                            'requestedPhone': newPhone,
+                            'reason': reasonCtrl.text.trim(),
+                            'status': 'pending',
+                            'createdAt': FieldValue.serverTimestamp(),
+                            'updatedAt': FieldValue.serverTimestamp(),
+                          });
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(isRu
+                                    ? 'Запрос успешно отправлен администратору!'
+                                    : 'Talap üstünlikli ugradyldy! Admin tassyklanyndan soň güýje girer.'),
+                                backgroundColor: const Color(0xFF10B981),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setDialogState(() => isSubmitting = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Ýalňyşlyk: $e'), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -582,21 +748,123 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Input 1: Mağaza / Taksi Adı
+                    // StreamBuilder for active pending update request
+                    StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('DukkanTalepleri')
+                          .where('shopId', isEqualTo: shop?.mugutId ?? '')
+                          .where('status', isEqualTo: 'pending')
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+                          final reqData = snapshot.data!.docs.first.data() as Map<String, dynamic>;
+                          final reqName = reqData['requestedName']?.toString() ?? '';
+                          final reqPhone = reqData['requestedPhone']?.toString() ?? '';
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFF59E0B)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.hourglass_top_rounded, color: Color(0xFFD97706), size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        lang == 'ru' ? 'Запрос на изменение на рассмотрении' : 'Tassyklama garaşylýan talabyňyz bar',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF92400E), fontSize: 13),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${reqName.isNotEmpty ? "Täze ad: $reqName  " : ""}${reqPhone.isNotEmpty ? "Täze telefon: $reqPhone" : ""}',
+                                        style: const TextStyle(color: Color(0xFFB45309), fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF59E0B),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    lang == 'ru' ? 'В ожидании' : 'Garaşylýar',
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+
+                    // Input 1: Mağaza / Taksi Adı (Read-only with Lock icon & Change Request button)
                     _buildInputField(
                       label: appProvider.isTaxiMode
                           ? (appProvider.language == 'ru' ? 'Название службы такси / Водитель' : 'Taksi Şirketiniň / Sürüjiniň Ady')
                           : t('settings_shop_name'),
                       controller: _nameController,
+                      readOnly: true,
+                      suffixIcon: Tooltip(
+                        message: lang == 'ru' ? 'Имя защищено' : 'Ady howpsuzlyk üçin gulply',
+                        child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 18),
+                      ),
                       validator: (v) => v == null || v.isEmpty ? t('settings_shop_name_required') : null,
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Talep Ugrat Butonu
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        onTap: () => _showRequestChangeDialog(context, shop),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5F3FF),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFDDD6FE)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.edit_note_rounded, color: Color(0xFF6D28D9), size: 18),
+                              const SizedBox(width: 6),
+                              Text(
+                                lang == 'ru' ? 'Запросить смену названия или номера' : 'Ady ýa-da telefon belgisini üýtgetmek üçin talap ugrat',
+                                style: const TextStyle(
+                                  color: Color(0xFF6D28D9),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 14),
 
                     if (appProvider.isTaxiMode) ...[
-                      // Taksi için sadece doğrudan telefon numarası (Kategori ve Restoran adresi gereksiz olduğundan kaldırıldı)
+                      // Taksi için sadece doğrudan telefon numarası
                       _buildInputField(
                         label: appProvider.language == 'ru' ? 'Номер телефона' : 'Telefon belgisi',
                         controller: _phoneController,
+                        readOnly: true,
+                        suffixIcon: Tooltip(
+                          message: lang == 'ru' ? 'Номер защищен' : 'Telefon belgisi howpsuzlyk üçin gulply',
+                          child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 18),
+                        ),
                       ),
                     ] else ...[
                       // Input 2 & 3: Kategori (Dropdown) & Telefon (Row)
@@ -622,6 +890,11 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: _buildInputField(
                               label: 'Telefon belgisi',
                               controller: _phoneController,
+                              readOnly: true,
+                              suffixIcon: Tooltip(
+                                message: lang == 'ru' ? 'Номер защищен' : 'Telefon belgisi howpsuzlyk üçin gulply',
+                                child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 18),
+                              ),
                             ),
                           ),
                         ],
@@ -1155,10 +1428,11 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget? suffixIcon,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
+    bool readOnly = false,
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: readOnly ? const Color(0xFFF8FAFC) : Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
@@ -1176,6 +1450,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           TextFormField(
             controller: controller,
+            readOnly: readOnly,
             keyboardType: keyboardType,
             validator: validator,
             style: const TextStyle(

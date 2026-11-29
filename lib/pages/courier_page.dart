@@ -103,6 +103,10 @@ class _CourierPageState extends State<CourierPage> {
 
     // Siparişleri filtrele (seçilen tarihe göre teslim edilmiş olanlar)
     final allDelivered = dataProvider.orders.where((o) => o.type == 'delivered').toList();
+    final activeCourierOrders = dataProvider.orders.where((o) =>
+      o.type == 'on-way' || (o.type == 'ready' && o.courierName != null && o.courierName!.isNotEmpty)
+    ).toList();
+
     List<OrderModel> deliveredOrders;
     if (_selectedDate == null) {
       deliveredOrders = allDelivered;
@@ -131,7 +135,7 @@ class _CourierPageState extends State<CourierPage> {
     Map<String, Map<String, dynamic>> courierStats = {};
     
     for (var name in dataProvider.courierNames) {
-      courierStats[name] = {'packages': 0, 'totalAmount': 0.0, 'orders': <OrderModel>[]};
+      courierStats[name] = {'packages': 0, 'activePackages': 0, 'totalAmount': 0.0, 'orders': <OrderModel>[]};
     }
 
     for (var o in deliveredOrders) {
@@ -150,13 +154,25 @@ class _CourierPageState extends State<CourierPage> {
       }
       
       // Kurye istatistikleri
-      String? cName = o.courierName;
+      String? cName = o.courierName?.trim();
       if (cName != null && cName.isNotEmpty) {
         if (!courierStats.containsKey(cName)) {
-           courierStats[cName] = {'packages': 0, 'totalAmount': 0.0, 'orders': <OrderModel>[]};
+           courierStats[cName] = {'packages': 0, 'activePackages': 0, 'totalAmount': 0.0, 'orders': <OrderModel>[]};
         }
         courierStats[cName]!['packages'] = (courierStats[cName]!['packages'] as int) + 1;
         courierStats[cName]!['totalAmount'] = (courierStats[cName]!['totalAmount'] as double) + amount;
+        (courierStats[cName]!['orders'] as List<OrderModel>).add(o);
+      }
+    }
+
+    // Aktif yoldaki siparişleri de kuryelerine ekle
+    for (var o in activeCourierOrders) {
+      String? cName = o.courierName?.trim();
+      if (cName != null && cName.isNotEmpty) {
+        if (!courierStats.containsKey(cName)) {
+          courierStats[cName] = {'packages': 0, 'activePackages': 0, 'totalAmount': 0.0, 'orders': <OrderModel>[]};
+        }
+        courierStats[cName]!['activePackages'] = ((courierStats[cName]!['activePackages'] ?? 0) as int) + 1;
         (courierStats[cName]!['orders'] as List<OrderModel>).add(o);
       }
     }
@@ -251,6 +267,208 @@ class _CourierPageState extends State<CourierPage> {
               }
             ),
             const SizedBox(height: 32),
+
+            // 🛵 KURYEDÄKİ IŞJEŇ / YOLDAKY PAKETLER (Aktif Paketler)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF5D3EBC).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.delivery_dining_rounded, color: Color(0xFF5D3EBC), size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      isRu ? 'Активные заказы у курьеров' : 'Kuryedäki Işjeň / Yoldaky Paketler',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: activeCourierOrders.isNotEmpty ? const Color(0xFF5D3EBC) : Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${activeCourierOrders.length} ${isRu ? "пакет(ов)" : "paket"}',
+                    style: TextStyle(
+                      color: activeCourierOrders.isNotEmpty ? Colors.white : Colors.grey.shade700,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            if (activeCourierOrders.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle_outline_rounded, color: Colors.green.shade400, size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        isRu ? 'Сейчас нет активных пакетов на доставке у курьеров.' : 'Häzirki wagtda ýolda / kuryede garaşýan işjeň paket ýok.',
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: activeCourierOrders.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (ctx, idx) {
+                  final o = activeCourierOrders[idx];
+                  final cName = o.courierName?.trim() ?? '';
+
+                  return Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
+                          radius: 20,
+                          child: const Icon(Icons.two_wheeler_rounded, color: Color(0xFF5D3EBC), size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '#${o.dailyOrderNumber > 0 ? o.dailyOrderNumber : (idx + 1)} ${o.customer}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFF5D3EBC).withValues(alpha: 0.3)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.person_pin_circle_rounded, size: 12, color: Color(0xFF5D3EBC)),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          cName.isNotEmpty ? cName : 'Kuryer bellenmedik',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Color(0xFF5D3EBC)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${o.total} TMT • ${o.payment} • ${o.address}',
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        // Action buttons: Kurye Çalşyr (Swap), Kuryeden Çykar (Remove)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            // 1. Kurye Çalşyr / Çykar (Detailed dialog)
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                              label: Text(isRu ? 'Сменить' : 'Kurye Çalşyr', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF5D3EBC),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                elevation: 0,
+                              ),
+                              onPressed: () {
+                                OrdersTableWidget.showCourierReassignOrRemoveDialog(context, o);
+                              },
+                            ),
+                            // 2. Kuryeden Çykar (One-tap unassign & return to kitchen)
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.person_remove_rounded, size: 15, color: Color(0xFFDC2626)),
+                              label: Text(isRu ? 'Снять' : 'Kuryeden Çykar', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Color(0xFFDC2626))),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              onPressed: () async {
+                                final confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (c) => AlertDialog(
+                                    title: Text(isRu ? 'Снять заказ с курьера?' : 'Paketi kuryeden aýyrmak isleýärsiňizmi?'),
+                                    content: Text(
+                                      isRu
+                                          ? 'Заказ #${o.dailyOrderNumber > 0 ? o.dailyOrderNumber : o.id} (${o.customer}) будет снят с курьера ${cName.isNotEmpty ? cName : ""} и возвращен в список готовящихся.'
+                                          : '#${o.dailyOrderNumber > 0 ? o.dailyOrderNumber : o.id} (${o.customer}) sargydy kuryeden aýrylyp, aşhana/taýynlanylýar sanawyna geçiriler.',
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(c, false), child: Text(isRu ? 'Отмена' : 'Bes et')),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+                                        onPressed: () => Navigator.pop(c, true),
+                                        child: Text(isRu ? 'Снять с курьера' : 'Kuryeden aýyr'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true) {
+                                  await dataProvider.changeOrderCourier(o.firestoreId, null, returnToPreparing: true);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(isRu ? 'Заказ снят с курьера!' : 'Paket kuryeden aýryldy we taýynlanylýar sanawyna dolandy.'),
+                                        backgroundColor: const Color(0xFFD97706),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 32),
             
             // Kurye Performansı Title
             Row(
@@ -288,6 +506,7 @@ class _CourierPageState extends State<CourierPage> {
               children: courierStats.entries.map((e) {
                 String name = e.key;
                 int pkgs = e.value['packages'];
+                int activePkgs = e.value['activePackages'] ?? 0;
                 double total = e.value['totalAmount'];
                 List<OrderModel> cOrders = e.value['orders'] as List<OrderModel>;
                 String verim = pkgs > 0 ? '%100' : '%0';
@@ -321,19 +540,28 @@ class _CourierPageState extends State<CourierPage> {
                             children: [
                               Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               const SizedBox(height: 4),
-                              Text('$pkgs Paket | ${total.toStringAsFixed(2)} TMT', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                              Text(
+                                activePkgs > 0
+                                    ? '$pkgs Eltildi • $activePkgs Ýolda | ${total.toStringAsFixed(2)} TMT'
+                                    : '$pkgs Paket | ${total.toStringAsFixed(2)} TMT',
+                                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                              ),
                             ],
                           ),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: pkgs > 0 ? Colors.green.shade50 : Colors.grey.shade100,
+                            color: pkgs > 0 ? Colors.green.shade50 : (activePkgs > 0 ? const Color(0xFF5D3EBC).withValues(alpha: 0.1) : Colors.grey.shade100),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            '$verim Verim',
-                            style: TextStyle(color: pkgs > 0 ? Colors.green : Colors.grey, fontWeight: FontWeight.bold, fontSize: 12),
+                            activePkgs > 0 ? '$activePkgs Ýolda' : '$verim Verim',
+                            style: TextStyle(
+                              color: pkgs > 0 ? Colors.green : (activePkgs > 0 ? const Color(0xFF5D3EBC) : Colors.grey),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         )
                       ],
@@ -643,13 +871,29 @@ class _CourierPageState extends State<CourierPage> {
                                 ),
                                 title: Text('${o.customer} - ${o.total} TMT', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                                 subtitle: Text('${t("table_payment")}: ${o.payment}\n${t("nav_courier")}: ${o.courierName ?? t("order_not_assigned")}', style: const TextStyle(fontSize: 12)),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(o.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 2),
-                                    Text(isRu ? 'Отследить >' : 'Yzarla >', style: const TextStyle(color: Color(0xFF5D3EBC), fontSize: 11, fontWeight: FontWeight.bold)),
+                                    if (o.type == 'on-way' || o.status == 'yolda') ...[
+                                      IconButton(
+                                        tooltip: isRu ? 'Сменить / Снять курьера' : 'Kurye Çalşyr / Çykar',
+                                        icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF5D3EBC)),
+                                        onPressed: () {
+                                          Navigator.of(ctx).pop();
+                                          OrdersTableWidget.showCourierReassignOrRemoveDialog(context, o);
+                                        },
+                                      ),
+                                      const SizedBox(width: 4),
+                                    ],
+                                    Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(o.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
+                                        const SizedBox(height: 2),
+                                        Text(isRu ? 'Отследить >' : 'Yzarla >', style: const TextStyle(color: Color(0xFF5D3EBC), fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
                                   ],
                                 ),
                                 isThreeLine: true,

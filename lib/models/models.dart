@@ -237,6 +237,9 @@ class OrderModel {
   });
 
   OrderModel copyWith({
+    String? type,
+    String? status,
+    String? courierName,
     String? floor,
     String? doorNo,
     String? buildingNo,
@@ -251,7 +254,7 @@ class OrderModel {
     return OrderModel(
       id: id,
       firestoreId: firestoreId,
-      type: type,
+      type: type ?? this.type,
       customer: customer,
       customerUid: customerUid,
       summary: summary,
@@ -261,8 +264,8 @@ class OrderModel {
       platform: platform,
       contact: contact,
       time: time,
-      status: status,
-      courierName: courierName,
+      status: status ?? this.status,
+      courierName: courierName ?? this.courierName,
       timestamp: timestamp,
       latitude: latitude,
       longitude: longitude,

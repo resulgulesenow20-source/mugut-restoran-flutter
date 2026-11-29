@@ -29,6 +29,14 @@ class OrdersTableWidget extends StatefulWidget {
     _OrdersTableWidgetState.showOrderDetails(context, order, onAction: onAction);
   }
 
+  static void showCourierReassignOrRemoveDialog(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
+  }) {
+    _OrdersTableWidgetState.showCourierReassignOrRemoveDialog(context, order, onAction: onAction);
+  }
+
   @override
   State<OrdersTableWidget> createState() => _OrdersTableWidgetState();
 }
@@ -189,7 +197,7 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
                   ],
                 ),
               ),
-              // Durum & Canlı Geri Sayım
+              // Durum & Canlı Geri Sayım & Kurye Rozeti
               DataCell(
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -197,6 +205,34 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
                     _buildStatusPill(context, order.status),
                     const SizedBox(width: 6),
                     _buildCardCountdownBadge(context, order, shop),
+                    if (order.courierName != null && order.courierName!.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () => showCourierReassignOrRemoveDialog(context, order),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF5D3EBC).withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.two_wheeler_rounded, size: 13, color: Color(0xFF5D3EBC)),
+                              const SizedBox(width: 4),
+                              Text(
+                                order.courierName!,
+                                style: const TextStyle(color: Color(0xFF5D3EBC), fontWeight: FontWeight.bold, fontSize: 11),
+                              ),
+                              const SizedBox(width: 3),
+                              const Icon(Icons.swap_horiz_rounded, size: 12, color: Color(0xFF5D3EBC)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -210,6 +246,13 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
                       tooltip: t('order_tooltip_detail'),
                       onPressed: () => _showOrderDetailsDialog(context, order),
                     ),
+                    // Kuryer Çalşyr / Çykar button
+                    if (order.type != 'delivered' && order.type != 'cancelled' && (order.courierName != null && order.courierName!.isNotEmpty || order.type == 'on-way'))
+                      IconButton(
+                        icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF5D3EBC)),
+                        tooltip: 'Kuryer Çalşyr / Çykar',
+                        onPressed: () => showCourierReassignOrRemoveDialog(context, order),
+                      ),
                     // Map button if available
                     if (order.timestamp != null)
                       IconButton(
@@ -877,6 +920,345 @@ class _OrdersTableWidgetState extends State<OrdersTableWidget> {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Ýap'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kuryeniň üstünden paketi aýyrmak ýa-da başga kuryerä geçirmek dialogy
+  static void showCourierReassignOrRemoveDialog(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName, String? reason})? onAction,
+  }) {
+    final dataProvider = Provider.of<DataProvider>(context, listen: false);
+    final currentCourier = order.courierName?.trim() ?? '';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF5D3EBC).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF5D3EBC), size: 24),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Kuryer Çalşyrmak / Çykarmak',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Paketi başga kuryerä geçiriň ýa-da üstünden aýryň',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.normal),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Info Box (Müşderi & Häzirki kuryer)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Sargyt #${order.dailyOrderNumber > 0 ? order.dailyOrderNumber : order.id}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                          ),
+                          Text(
+                            '${order.total} TMT',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF16A34A)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Müşderi: ${order.customer} • ${order.time}',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.delivery_dining_rounded, size: 16, color: Color(0xFFE11D48)),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Häzirki Kuryer: ',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: currentCourier.isNotEmpty ? const Color(0xFFE11D48).withValues(alpha: 0.1) : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              currentCourier.isNotEmpty ? currentCourier : 'Bellenmedik',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: currentCourier.isNotEmpty ? const Color(0xFFE11D48) : Colors.grey.shade700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 1. BAŞGA KURYERÄ GEÇİR
+                const Row(
+                  children: [
+                    Icon(Icons.person_add_alt_1_rounded, size: 16, color: Color(0xFF2563EB)),
+                    SizedBox(width: 6),
+                    Text(
+                      '1. Başga Kuryerä Geçir (Çalşyr):',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Özüm eltip berýärin
+                if (currentCourier != 'Özüm')
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6.0),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.storefront_rounded, size: 16, color: Color(0xFF2563EB)),
+                      label: const Text('Özüm eltip berýärin (Dükanyň özi)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF2563EB),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await dataProvider.changeOrderCourier(order.firestoreId, 'Özüm');
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Paket 'Özüm' kuryerine üstünlikli geçirildi!"),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                // Kurye listesi
+                ...dataProvider.courierNames.map((name) {
+                  final isCurrent = name.trim().toLowerCase() == currentCourier.toLowerCase();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isCurrent ? Colors.grey.shade200 : Colors.white,
+                        foregroundColor: isCurrent ? Colors.grey : const Color(0xFF1E293B),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(color: isCurrent ? Colors.grey.shade300 : const Color(0xFFCBD5E1)),
+                        ),
+                      ),
+                      onPressed: isCurrent
+                          ? null
+                          : () async {
+                              Navigator.pop(ctx);
+                              await dataProvider.changeOrderCourier(order.firestoreId, name);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text("Paket '$name' kuryerine üstünlikli geçirildi!"),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            },
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: isCurrent ? Colors.grey.shade300 : const Color(0xFFEBE6F8),
+                            child: Text(
+                              name.isNotEmpty ? name[0] : 'K',
+                              style: TextStyle(
+                                color: isCurrent ? Colors.grey.shade600 : const Color(0xFF5D3EBC),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: isCurrent ? Colors.grey.shade600 : Colors.black87,
+                              ),
+                            ),
+                          ),
+                          if (isCurrent)
+                            const Text(
+                              '(Häzirki)',
+                              style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey),
+                            )
+                          else
+                            const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                const SizedBox(height: 14),
+
+                // 2. KURYEDEN AÝYR / BOŞAT
+                const Row(
+                  children: [
+                    Icon(Icons.person_remove_rounded, size: 16, color: Color(0xFFDC2626)),
+                    SizedBox(width: 6),
+                    Text(
+                      '2. Kuryeniň Üstünden Çykar (Aýyr):',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Option A: Kuryeden aýyryp Taýynlanylýar / Mutfaga yzyna al
+                InkWell(
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await dataProvider.changeOrderCourier(order.firestoreId, null, returnToPreparing: true);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("Paket kuryeden aýryldy we taýynlanylýar sanawyna yzyna alyndy."),
+                        backgroundColor: Color(0xFFD97706),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.restaurant_rounded, color: Color(0xFFD97706), size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Kuryeden aýyr we Taýynlanylýar sanawyna geçir',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFB45309)),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Ýalňyşlyk bilen ýola çykarylan bolsa, kuryeden çykarylyp aşhana/mutfaga yzyna alnar.',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF92400E)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Option B: Diňe kuryeni aýyr (Ýolda galsyn ýöne kuryesiz)
+                InkWell(
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await dataProvider.changeOrderCourier(order.firestoreId, null, returnToPreparing: false);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("Paket kuryeden aýryldy (Kuryer bellenmedik)."),
+                        backgroundColor: Colors.blueGrey,
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.person_remove_rounded, color: Color(0xFF64748B), size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Diňe kuryeni aýyr (Kuryersiz ýolda galsyn)',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF334155)),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Paket ýolda galar, emma haýsy kuryerdedigi aýrylar.',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Ýap', style: TextStyle(color: Colors.grey)),
           ),
         ],
       ),
@@ -1986,6 +2368,21 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                                   ? order.courierName!
                                   : t('order_not_assigned'),
                               iconColor: const Color(0xFFE11D48),
+                              trailing: (order.type != 'delivered' && order.type != 'cancelled')
+                                  ? OutlinedButton.icon(
+                                      icon: const Icon(Icons.swap_horiz_rounded, size: 14),
+                                      label: const Text('Çalşyr / Çykar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFF5D3EBC),
+                                        side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.2),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: () {
+                                        OrdersTableWidget.showCourierReassignOrRemoveDialog(context, order);
+                                      },
+                                    )
+                                  : null,
                             ),
                           ],
                         ),
@@ -2643,6 +3040,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       return Row(
         children: [
           Expanded(
+            flex: 2,
             child: ElevatedButton.icon(
               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
               label: Text(t('order_btn_mark_delivered'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
@@ -2656,6 +3054,22 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
               onPressed: () {
                 Navigator.pop(context);
                 widget.onAction(order.firestoreId, 'delivered');
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 1,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.swap_horiz_rounded, size: 18, color: Color(0xFF5D3EBC)),
+              label: const Text('Kurye Çalşyr', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF5D3EBC))),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.5),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                OrdersTableWidget.showCourierReassignOrRemoveDialog(context, order);
               },
             ),
           ),

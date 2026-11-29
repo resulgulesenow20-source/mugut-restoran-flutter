@@ -623,6 +623,59 @@ class DataProvider extends ChangeNotifier {
     }
   }
 
+  /// Kuryeniň üstündäki paketi başga kuryerä geçirmek ýa-da kuryeden aýyrmak
+  Future<void> changeOrderCourier(
+    String firestoreId,
+    String? newCourierName, {
+    bool returnToPreparing = false,
+  }) async {
+    final orderIndex = _orders.indexWhere((o) => o.firestoreId == firestoreId || o.id == firestoreId);
+    final order = orderIndex != -1 ? _orders[orderIndex] : null;
+
+    final docRef = FirebaseFirestore.instance.collection('Emirler').doc(firestoreId);
+    final Map<String, dynamic> updateData = {
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (newCourierName != null && newCourierName.trim().isNotEmpty) {
+      // Başga kuryerä geçir
+      updateData['courier_name'] = newCourierName.trim();
+      updateData['courierName'] = newCourierName.trim();
+      updateData['status'] = 'yolda';
+      updateData['orderStatus'] = 'yolda';
+    } else {
+      // Kuryeniň üstünden aýyr
+      updateData['courier_name'] = FieldValue.delete();
+      updateData['courierName'] = FieldValue.delete();
+      if (returnToPreparing) {
+        // Taýynlanylýar / mutfaga yzyna al
+        updateData['status'] = 'hazırlanıyor';
+        updateData['orderStatus'] = 'hazırlanıyor';
+      }
+    }
+
+    try {
+      await docRef.set(updateData, SetOptions(merge: true));
+
+      if (orderIndex != -1 && order != null) {
+        final updatedCourier = (newCourierName != null && newCourierName.trim().isNotEmpty) ? newCourierName.trim() : null;
+        final updatedType = (returnToPreparing && (newCourierName == null || newCourierName.isEmpty)) ? 'ready' : order.type;
+        final updatedStatus = (returnToPreparing && (newCourierName == null || newCourierName.isEmpty)) ? 'Taýynlanylýar' : order.status;
+
+        _orders[orderIndex] = order.copyWith(
+          type: updatedType,
+          status: updatedStatus,
+          courierName: updatedCourier,
+        );
+        _processAndCombineOrders();
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Kuryer çalyşmakda ýalňyşlyk: $e");
+      throw Exception("Kuryer maglumaty täzelenmedi: $e");
+    }
+  }
+
   Future<String> _uploadToStorage(String path, String fileName, Uint8List fileBytes) async {
     final ref = FirebaseStorage.instance.ref().child('$path/$fileName');
     final metadata = SettableMetadata(

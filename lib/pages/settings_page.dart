@@ -448,8 +448,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         }
                         setDialogState(() => isSubmitting = true);
                         try {
+                          final appProvider = Provider.of<AppProvider>(context, listen: false);
                           await FirebaseFirestore.instance.collection('DukkanTalepleri').add({
                             'shopId': shop.mugutId,
+                            'shopDocId': appProvider.shopDocId ?? shop.phone,
                             'currentName': shop.restaurantName,
                             'requestedName': newName,
                             'currentPhone': shop.phone,

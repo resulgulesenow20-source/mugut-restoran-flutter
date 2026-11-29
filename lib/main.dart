@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,11 +7,15 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'providers/app_provider.dart';
 import 'providers/data_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'pages/login_page.dart';
 import 'pages/shell_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    BrowserContextMenu.disableContextMenu();
+  }
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -42,7 +47,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProxyProvider<AppProvider, DataProvider>(
           create: (_) => DataProvider(shopMugutId: '', shopPhone: ''),
           update: (_, app, data) {
-            final mugutId = app.shopInfo?.mugutId ?? '';
+            final mugutId = (app.shopInfo?.mugutId != null && app.shopInfo!.mugutId.isNotEmpty)
+                ? app.shopInfo!.mugutId
+                : ((app.shopDocId != null && app.shopDocId!.isNotEmpty)
+                    ? app.shopDocId!
+                    : (app.shopInfo?.phone ?? ''));
             final phone = app.shopInfo?.phone ?? '';
             if (data == null || data.shopMugutId != mugutId || data.shopPhone != phone) {
               return DataProvider(
@@ -55,22 +64,29 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'mugtgelsin Restoran',
+        title: 'gelsin Restoran',
         debugShowCheckedModeBanner: false,
         scrollBehavior: const AppScrollBehavior(),
         theme: ThemeData(
           useMaterial3: true,
+          fontFamily: GoogleFonts.nunito().fontFamily,
+          textTheme: GoogleFonts.nunitoTextTheme(),
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2B0F6B),
-            primary: const Color(0xFF2B0F6B),
+            seedColor: const Color(0xFF531ABF),
+            primary: const Color(0xFF531ABF),
           ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF2B0F6B),
+          appBarTheme: AppBarTheme(
+            backgroundColor: const Color(0xFF531ABF),
             foregroundColor: Colors.white,
             elevation: 0,
             surfaceTintColor: Colors.transparent,
-            systemOverlayStyle: SystemUiOverlayStyle(
-              statusBarColor: Color(0xFF2B0F6B),
+            titleTextStyle: GoogleFonts.nunito(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+            systemOverlayStyle: const SystemUiOverlayStyle(
+              statusBarColor: Color(0xFF531ABF),
               statusBarIconBrightness: Brightness.light,
               statusBarBrightness: Brightness.dark,
             ),

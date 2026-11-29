@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
-import '../providers/data_provider.dart';
 import '../translations/translations.dart';
+import 'brand_logo.dart';
 
 class AppSidebar extends StatelessWidget {
   final bool isDrawer;
@@ -19,42 +20,111 @@ class AppSidebar extends StatelessWidget {
     String t(String key) => AppTranslations.translate(key, lang);
 
     final List<Map<String, dynamic>> menuItems = [
-      {'id': 'home', 'label': t('nav_home'), 'icon': Icons.dashboard},
-      {'id': 'orders', 'label': t('nav_orders'), 'icon': Icons.shopping_bag},
-      {'id': 'history', 'label': t('nav_history'), 'icon': Icons.history},
-      {'id': 'menu', 'label': t('nav_menu'), 'icon': Icons.restaurant_menu},
-      {'id': 'campaigns', 'label': t('nav_campaigns'), 'icon': Icons.campaign},
-      {'id': 'courier', 'label': t('nav_courier'), 'icon': Icons.delivery_dining},
-      {'id': 'reports', 'label': t('nav_reports'), 'icon': Icons.assessment},
-      {'id': 'live-support', 'label': t('nav_support'), 'icon': Icons.chat_bubble},
-      {'id': 'regions', 'label': t('nav_regions'), 'icon': Icons.map},
-      {'id': 'settings', 'label': t('nav_settings'), 'icon': Icons.settings},
+      {'id': 'home', 'label': t('nav_home'), 'icon': Icons.dashboard_rounded},
+      {'id': 'history', 'label': t('nav_history'), 'icon': Icons.history_rounded},
+      if (!appProvider.isTaxiMode)
+        {
+          'id': 'menu',
+          'label': appProvider.isWaterMode
+              ? (lang == 'ru' ? 'Каталог Воды' : 'Suw Katalogy')
+              : (appProvider.isMarketMode
+                  ? (lang == 'ru' ? 'Товары (Маркет)' : 'Harytlar (Market)')
+                  : t('nav_menu')),
+          'icon': appProvider.isWaterMode
+              ? Icons.water_drop_rounded
+              : (appProvider.isMarketMode ? Icons.inventory_2_rounded : Icons.restaurant_menu_rounded),
+        },
+      if (!appProvider.isTaxiMode)
+        {'id': 'campaigns', 'label': t('nav_campaigns'), 'icon': Icons.campaign_rounded},
+      if (!appProvider.isTaxiMode)
+        {
+          'id': 'courier',
+          'label': t('nav_courier'),
+          'icon': Icons.delivery_dining_rounded,
+        },
+      if (!appProvider.isTaxiMode)
+        {'id': 'reports', 'label': t('nav_reports'), 'icon': Icons.assessment_rounded},
+      {'id': 'reviews', 'label': t('nav_reviews'), 'icon': Icons.rate_review_rounded},
+      {'id': 'live-support', 'label': t('nav_support'), 'icon': Icons.chat_bubble_rounded},
+      {
+        'id': 'regions',
+        'label': appProvider.isTaxiMode
+            ? (lang == 'ru' ? 'Зоны обслуживания' : 'Hyzmat zolaklary')
+            : t('nav_regions'),
+        'icon': Icons.map_rounded,
+      },
+      {
+        'id': 'settings',
+        'label': appProvider.isTaxiMode
+            ? (lang == 'ru' ? 'Настройки такси' : 'Taksi sazlamalary')
+            : (appProvider.isMarketMode
+                ? (lang == 'ru' ? 'Управление маркетом' : 'Market dolandyryş')
+                : t('nav_settings')),
+        'icon': Icons.settings_rounded,
+      },
     ];
 
+    final double topPadding = isDrawer ? MediaQuery.of(context).padding.top : 0.0;
+
     Widget sidebarContent = Container(
-      width: 280,
-      color: Colors.grey.shade100,
+      width: 315,
+      color: Colors.white,
       child: Column(
         children: [
-          // Logo & Shop Details
+          // Header: Solid Gelsin brand purple (0xFF531ABF) matching AppBar & logo exactly
           Container(
-            padding: const EdgeInsets.all(20.0),
+            padding: EdgeInsets.only(
+              top: topPadding > 0 ? topPadding + 14 : 20.0,
+              bottom: 18.0,
+              left: 18.0,
+              right: 18.0,
+            ),
             decoration: const BoxDecoration(
-              color: Color(0xFF2B0F6B),
+              color: Color(0xFF531ABF),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: GelsinLogo(
+                    fontSize: 22,
+                    onDark: true,
+                    suffixText: appProvider.isTaxiMode
+                        ? 'taxi'
+                        : (appProvider.isWaterMode
+                            ? 'su'
+                            : (appProvider.isMarketMode ? 'market' : 'sargyt')),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: Colors.white.withValues(alpha: 0.12),
-                      backgroundImage: (shop?.logoUrl.isNotEmpty == true)
-                          ? NetworkImage(shop!.logoUrl)
-                          : null,
-                      child: (shop?.logoUrl.isNotEmpty != true)
-                          ? const Icon(Icons.storefront_rounded, color: Color(0xFFFFD500), size: 24)
-                          : null,
+                    Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFFD500), width: 2),
+                      ),
+                      child: CircleAvatar(
+                        radius: 23,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        backgroundImage: (shop?.logoUrl.isNotEmpty == true)
+                            ? NetworkImage(shop!.logoUrl)
+                            : null,
+                        child: (shop?.logoUrl.isNotEmpty != true)
+                            ? Icon(
+                                appProvider.isTaxiMode
+                                    ? Icons.local_taxi_rounded
+                                    : (appProvider.isWaterMode
+                                        ? Icons.water_drop_rounded
+                                        : (appProvider.isMarketMode
+                                            ? Icons.storefront_rounded
+                                            : Icons.restaurant_rounded)),
+                                color: const Color(0xFFFFD500),
+                                size: 22,
+                              )
+                            : null,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -64,22 +134,34 @@ class AppSidebar extends StatelessWidget {
                           Text(
                             (shop != null && shop.restaurantName.isNotEmpty)
                                 ? shop.restaurantName
-                                : 'Restoran',
-                            style: const TextStyle(
+                                : (appProvider.isTaxiMode
+                                    ? 'Gelsin Taxi'
+                                    : (appProvider.isWaterMode
+                                        ? 'Gelsin Su'
+                                        : (appProvider.isMarketMode ? 'Gelsin Market' : 'Restoran'))),
+                            style: GoogleFonts.nunito(
                               color: Colors.white,
                               fontWeight: FontWeight.w900,
-                              fontSize: 18,
-                              letterSpacing: 0.2,
+                              fontSize: 16.5,
+                              letterSpacing: -0.2,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 2),
                           Text(
                             (shop != null && shop.ownerName.isNotEmpty)
                                 ? shop.ownerName
-                                : 'Yönetici',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                                : (appProvider.isTaxiMode
+                                    ? 'Aşgabat Taksi'
+                                    : (appProvider.isWaterMode
+                                        ? 'Aşgabat Suw'
+                                        : (appProvider.isMarketMode ? 'Aşgabat Merkez' : t('admin_role')))),
+                            style: GoogleFonts.nunito(
+                              color: const Color(0xFFFFD500).withValues(alpha: 0.95),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -89,91 +171,99 @@ class AppSidebar extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Shop Open/Closed Toggle button
-                InkWell(
-                  onTap: () async {
+                // Toggle Switch: Görsel 1 stili (Yeşil Açyk / Kırmızı Ýapyk + Yanında Durum Yazısı)
+                ShopStatusSliderSwitch(
+                  isOpen: shop?.isOpen == true,
+                  openText: t('shop_open'),
+                  closedText: t('shop_closed'),
+                  onStatusChanged: (newStatus) async {
                     try {
-                      await appProvider.toggleShopStatus();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            appProvider.shopInfo?.isOpen == true
-                                ? 'Dükkan artık AÇIK (Online) 🚀'
-                                : 'Dükkan artık KAPALI (Offline) 🚪',
+                      await appProvider.setShopStatus(newStatus);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Row(
+                              children: [
+                                Icon(
+                                  newStatus ? Icons.check_circle_rounded : Icons.power_settings_new_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    newStatus
+                                        ? t('shop_status_open_toast')
+                                        : t('shop_status_closed_toast'),
+                                    style: GoogleFonts.nunito(
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            backgroundColor: newStatus ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                            behavior: SnackBarBehavior.floating,
+                            duration: const Duration(seconds: 2),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          backgroundColor: appProvider.shopInfo?.isOpen == true ? Colors.green : Colors.red,
-                        ),
-                      );
+                        );
+                      }
                     } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Dükkan durumu güncellenemedi.')),
-                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(t('shop_status_error')),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
                     }
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: shop?.isOpen == true ? Colors.green.shade50 : Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: shop?.isOpen == true ? Colors.green.shade200 : Colors.red.shade200,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: shop?.isOpen == true ? Colors.green : Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          shop?.isOpen == true ? t('shop_open') : t('shop_closed'),
-                          style: TextStyle(
-                            color: shop?.isOpen == true ? Colors.green.shade800 : Colors.red.shade800,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ],
             ),
           ),
           
-          // Navigation Menu Items
+          // Navigation Menu Items (Büyük, Okunaklı ve Şık Yazı Tipleri)
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               children: menuItems.map((item) {
                 final isSelected = activePage == item['id'];
-                return ListTile(
-                  leading: Icon(
-                    item['icon'],
-                    color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFEDE9FE) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  title: Text(
-                    item['label'],
-                    style: TextStyle(
-                      color: isSelected ? const Color(0xFF5D3EBC) : Colors.black,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    leading: Icon(
+                      item['icon'],
+                      color: isSelected ? const Color(0xFF531ABF) : const Color(0xFF475569),
+                      size: 25,
                     ),
+                    title: Text(
+                      item['label'],
+                      style: GoogleFonts.nunito(
+                        color: isSelected ? const Color(0xFF531ABF) : const Color(0xFF0F172A),
+                        fontWeight: isSelected ? FontWeight.w900 : FontWeight.w800,
+                        fontSize: 16.5,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    onTap: () {
+                      appProvider.setActivePage(item['id']);
+                      if (isDrawer) {
+                        Navigator.of(context).pop();
+                      }
+                    },
                   ),
-                  selected: isSelected,
-                  selectedTileColor: Colors.grey.shade200,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0)),
-                  onTap: () {
-                    appProvider.setActivePage(item['id']);
-                    if (isDrawer) {
-                      Navigator.of(context).pop();
-                    }
-                  },
                 );
               }).toList(),
             ),
@@ -184,123 +274,186 @@ class AppSidebar extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: Colors.grey.shade200)),
             ),
-            child: Column(
-              children: [
-                // Sound & Notification Test Tile
-                Consumer<DataProvider>(
-                  builder: (context, dataProvider, _) {
-                    final isPermitted = dataProvider.isNotificationGranted;
-                    return ListTile(
-                      dense: true,
-                      leading: Icon(
-                        dataProvider.isAudioEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
-                        color: dataProvider.isAudioEnabled ? (isPermitted ? const Color(0xFF16A34A) : const Color(0xFFF97316)) : Colors.grey,
-                        size: 20,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 25),
+              title: Text(
+                t('nav_logout'),
+                style: GoogleFonts.nunito(
+                  color: const Color(0xFFEF4444),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16.5,
+                ),
+              ),
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(t('logout_dialog_title'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                    content: Text(t('logout_dialog_msg'), style: GoogleFonts.nunito()),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: Text(t('cancel'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
                       ),
-                      title: Text(
-                        dataProvider.isAudioEnabled ? (isPermitted ? t('bg_alert_active') : t('bell_sound_on')) : t('bell_sound_off'),
-                        style: TextStyle(
-                          color: dataProvider.isAudioEnabled ? (isPermitted ? const Color(0xFF16A34A) : const Color(0xFFF97316)) : Colors.grey,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                      subtitle: !isPermitted && dataProvider.isAudioEnabled
-                          ? Text(
-                              t('bg_alert_desc'),
-                              style: const TextStyle(fontSize: 10, color: Color(0xFFF97316)),
-                            )
-                          : null,
-                      trailing: InkWell(
-                        onTap: () async {
-                          if (!dataProvider.isNotificationGranted) {
-                            await dataProvider.requestAndEnableBackgroundAlerts();
-                          } else {
-                            await dataProvider.testSound();
-                          }
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: const Color(0xFF2B0F6B),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                content: Row(
-                                  children: [
-                                    const Icon(Icons.notifications_active, color: Color(0xFFFFD500), size: 22),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        t('bell_test_playing'),
-                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                duration: const Duration(seconds: 3),
-                              ),
-                            );
-                          }
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          appProvider.handleLogout();
                         },
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isPermitted ? t('bell_test') : t('bg_alert_btn'),
-                            style: const TextStyle(
-                              color: Color(0xFF5D3EBC),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
+                        child: Text(t('logout'), style: GoogleFonts.nunito(color: Colors.red, fontWeight: FontWeight.w800)),
                       ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                // Logout Tile
-                ListTile(
-                  leading: const Icon(Icons.logout, color: Colors.red),
-                  title: Text(
-                    t('nav_logout'),
-                    style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                    ],
                   ),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Çıkış Yap'),
-                        content: const Text('Çıkış yapmak istediğinize emin misiniz?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('İptal'),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(ctx).pop();
-                              appProvider.handleLogout();
-                            },
-                            child: const Text('Çıkış', style: TextStyle(color: Colors.red)),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
+                );
+              },
             ),
           ),
         ],
       ),
     );
 
-    return isDrawer ? Drawer(child: sidebarContent) : sidebarContent;
+    return isDrawer
+        ? Drawer(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: sidebarContent,
+          )
+        : sidebarContent;
   }
+}
 
+/// Görsel 1 Benzeri Toggle Switch (Yeşil / Kırmızı Pill + Kayan Beyaz Düğme) ve Yanında Açık / Kapalı Durumu
+class ShopStatusSliderSwitch extends StatelessWidget {
+  final bool isOpen;
+  final ValueChanged<bool> onStatusChanged;
+  final String openText;
+  final String closedText;
+
+  const ShopStatusSliderSwitch({
+    super.key,
+    required this.isOpen,
+    required this.onStatusChanged,
+    required this.openText,
+    required this.closedText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color statusColor = isOpen ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+
+    return GestureDetector(
+      onTap: () => onStatusChanged(!isOpen),
+      onHorizontalDragEnd: (details) {
+        if (details.primaryVelocity != null) {
+          if (details.primaryVelocity! > 30) {
+            onStatusChanged(true); // Sağa kaydırınca -> AÇIK
+          } else if (details.primaryVelocity! < -30) {
+            onStatusChanged(false); // Sola kaydırınca -> KAPALI
+          }
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF381282), // Uyumlu koyu mor arka plan
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Yanındaki Açık / Kapalı Durum Yazısı (AÇYK Onlaýn / ÝAPYK Oflaýn)
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: statusColor,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: statusColor.withValues(alpha: 0.75),
+                          blurRadius: 6,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      isOpen ? openText : closedText,
+                      style: GoogleFonts.nunito(
+                        color: Colors.white,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(width: 8),
+
+            // Görsel 1: Oval Pill Toggle Switch (Yeşil / Kırmızı arka plan, içinde kayan beyaz yuvarlak düğme)
+            Container(
+              width: 58,
+              height: 32,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: isOpen ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: (isOpen ? const Color(0xFF10B981) : const Color(0xFFEF4444))
+                        .withValues(alpha: 0.4),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: isOpen ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

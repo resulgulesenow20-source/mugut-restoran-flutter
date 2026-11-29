@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,7 +11,7 @@ import '../translations/translations.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-class OrdersTableWidget extends StatelessWidget {
+class OrdersTableWidget extends StatefulWidget {
   final List<OrderModel> orders;
   final Function(String orderId, String action, {String? courierName}) onAction;
 
@@ -20,12 +21,47 @@ class OrdersTableWidget extends StatelessWidget {
     required this.onAction,
   });
 
+  static void showOrderDetails(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName})? onAction,
+  }) {
+    _OrdersTableWidgetState.showOrderDetails(context, order, onAction: onAction);
+  }
+
+  @override
+  State<OrdersTableWidget> createState() => _OrdersTableWidgetState();
+}
+
+class _OrdersTableWidgetState extends State<OrdersTableWidget> {
+  Timer? _countdownTicker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Real-time second-by-second ticker for live delivery countdowns
+    _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTicker?.cancel();
+    super.dispose();
+  }
+
+  String _t(BuildContext context, String k, {Map<String, String>? params}) {
+    return AppTranslations.translate(k, Provider.of<AppProvider>(context, listen: false).language, params: params);
+  }
+
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
-    final t = (String k) => AppTranslations.translate(k, appProvider.language);
+    final shop = appProvider.shopInfo;
+    final t = (String k, {Map<String, String>? params}) => AppTranslations.translate(k, appProvider.language, params: params);
 
-    if (orders.isEmpty) {
+    if (widget.orders.isEmpty) {
       return Container(
         height: 300,
         alignment: Alignment.center,
@@ -47,15 +83,15 @@ class OrdersTableWidget extends StatelessWidget {
     final bool isDesktop = width > 900;
 
     if (isDesktop) {
-      return _buildDesktopTable(context);
+      return _buildDesktopTable(context, shop);
     } else {
-      return _buildMobileCards(context);
+      return _buildMobileCards(context, shop);
     }
   }
 
-  Widget _buildDesktopTable(BuildContext context) {
+  Widget _buildDesktopTable(BuildContext context, ShopModel? shop) {
     final appProvider = Provider.of<AppProvider>(context);
-    final t = (String k) => AppTranslations.translate(k, appProvider.language);
+    final t = (String k, {Map<String, String>? params}) => AppTranslations.translate(k, appProvider.language, params: params);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -70,7 +106,7 @@ class OrdersTableWidget extends StatelessWidget {
           DataColumn(label: Text(t('table_status'), style: const TextStyle(fontWeight: FontWeight.bold))),
           DataColumn(label: Text(t('table_action'), style: const TextStyle(fontWeight: FontWeight.bold))),
         ],
-        rows: orders.map((order) {
+        rows: widget.orders.map((order) {
           final isNew = order.status.toLowerCase().contains('yeni') || order.status.toLowerCase().contains('onay');
           
           return DataRow(
@@ -153,8 +189,17 @@ class OrdersTableWidget extends StatelessWidget {
                   ],
                 ),
               ),
-              // Durum
-              DataCell(_buildStatusPill(order.status)),
+              // Durum & Canlı Geri Sayım
+              DataCell(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildStatusPill(context, order.status),
+                    const SizedBox(width: 6),
+                    _buildCardCountdownBadge(context, order, shop),
+                  ],
+                ),
+              ),
               // İşlemler
               DataCell(
                 Row(
@@ -162,19 +207,15 @@ class OrdersTableWidget extends StatelessWidget {
                     // Details button
                     IconButton(
                       icon: const Icon(Icons.visibility, color: Colors.blue),
-                      tooltip: 'Detayı Gör',
+                      tooltip: t('order_tooltip_detail'),
                       onPressed: () => _showOrderDetailsDialog(context, order),
                     ),
                     // Map button if available
-                    if (order.timestamp != null) // Or we check coordinates inside original order maps data
+                    if (order.timestamp != null)
                       IconButton(
                         icon: const Icon(Icons.map, color: Colors.teal),
-                        tooltip: 'Haritada Gör',
-                        onPressed: () {
-                          // Simple mock coords or try to extract lat/lng from order maps
-                          // Actually React code does: if (order.latitude && order.longitude)
-                          // In our OrderModel, let's look: order.timestamp? Wait, we can pass lat/lng through original map!
-                        },
+                        tooltip: t('order_tooltip_map'),
+                        onPressed: () {},
                       ),
                     
                     // Accept/Next Step Button
@@ -185,7 +226,7 @@ class OrdersTableWidget extends StatelessWidget {
                     if (order.type != 'delivered' && order.type != 'cancelled')
                       IconButton(
                         icon: const Icon(Icons.close, color: Colors.red),
-                        tooltip: 'İptal Et',
+                        tooltip: t('order_tooltip_cancel'),
                         onPressed: () => _confirmRejectOrder(context, order),
                       ),
                   ],
@@ -198,191 +239,259 @@ class OrdersTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildMobileCards(BuildContext context) {
-    return ListView.separated(
+  Widget _buildCardCountdownBadge(BuildContext context, OrderModel order, ShopModel? shop) {
+    final statusLower = order.status.toLowerCase();
+    final typeLower = order.type.toLowerCase();
+
+    // Do not show on completed or cancelled orders
+    if (typeLower == 'delivered' ||
+        typeLower == 'cancelled' ||
+        statusLower.contains('teslim') ||
+        statusLower.contains('delivered') ||
+        statusLower.contains('tamam') ||
+        statusLower.contains('gowşur') ||
+        statusLower.contains('iptal') ||
+        statusLower.contains('cancel') ||
+        statusLower.contains('red') ||
+        statusLower.contains('ýatyr')) {
+      return const SizedBox.shrink();
+    }
+
+    // 1. Get delivery duration in minutes
+    int durationMinutes = 35; // Default 35 mins
+    String raw = order.deliveryTime ?? '';
+    if (raw.isEmpty && shop != null) {
+      raw = shop.deliveryTime;
+    }
+    if (raw.isNotEmpty) {
+      final matches = RegExp(r'\d+')
+          .allMatches(raw)
+          .map((m) => int.tryParse(m.group(0)!) ?? 0)
+          .where((n) => n > 0)
+          .toList();
+      if (matches.isNotEmpty) {
+        durationMinutes = matches.last;
+      }
+    }
+
+    // 2. Get order start time
+    DateTime? startTime;
+    if (order.timestamp != null) {
+      startTime = order.timestamp!.toDate();
+    } else if (order.time.isNotEmpty) {
+      try {
+        final parts = order.time.split(':');
+        if (parts.length >= 2) {
+          final h = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          if (h != null && m != null) {
+            final now = DateTime.now();
+            DateTime dt = DateTime(now.year, now.month, now.day, h, m);
+            if (dt.isAfter(now)) {
+              dt = dt.subtract(const Duration(days: 1));
+            }
+            startTime = dt;
+          }
+        }
+      } catch (_) {}
+    }
+    startTime ??= DateTime.now();
+
+    // 3. Compute remaining
+    final deadline = startTime.add(Duration(minutes: durationMinutes));
+    final remaining = deadline.difference(DateTime.now());
+    final remainingSeconds = remaining.inSeconds;
+
+    Color bgColor;
+    Color borderColor;
+    Color textColor;
+    IconData icon;
+    String timeText;
+
+    if (remainingSeconds > 0) {
+      final m = remainingSeconds ~/ 60;
+      final s = remainingSeconds % 60;
+      timeText = '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+
+      if (remainingSeconds > (durationMinutes * 60 * 0.5)) {
+        // Plenty of time: Fresh light emerald green
+        bgColor = const Color(0xFFF0FDF4);
+        borderColor = const Color(0xFF86EFAC);
+        textColor = const Color(0xFF16A34A);
+        icon = Icons.timer_outlined;
+      } else if (remainingSeconds > (durationMinutes * 60 * 0.25)) {
+        // Decreasing: Warm Amber
+        bgColor = const Color(0xFFFEF3C7);
+        borderColor = const Color(0xFFFCD34D);
+        textColor = const Color(0xFFD97706);
+        icon = Icons.hourglass_top_rounded;
+      } else {
+        // Critical: Bright Orange
+        bgColor = const Color(0xFFFFEDD5);
+        borderColor = const Color(0xFFFDBA74);
+        textColor = const Color(0xFFEA580C);
+        icon = Icons.alarm_rounded;
+      }
+    } else {
+      // Overdue: Alert Red
+      final overdueSeconds = remainingSeconds.abs();
+      final m = overdueSeconds ~/ 60;
+      final s = overdueSeconds % 60;
+      timeText = '-${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+      bgColor = const Color(0xFFFEE2E2);
+      borderColor = const Color(0xFFFCA5A5);
+      textColor = const Color(0xFFDC2626);
+      icon = Icons.warning_amber_rounded;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: borderColor, width: 1.1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11.5, color: textColor),
+          const SizedBox(width: 3),
+          Text(
+            '$timeText min',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: textColor,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileCards(BuildContext context, ShopModel? shop) {
+    return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: orders.length,
-      separatorBuilder: (_, index) => const SizedBox(height: 10),
+      itemCount: widget.orders.length,
       itemBuilder: (ctx, idx) {
-        final order = orders[idx];
-        final isNew = order.status.toLowerCase().contains('yeni') || order.status.toLowerCase().contains('onay');
+        final order = widget.orders[idx];
+        final double totalVal = double.tryParse(order.total) ?? 0.0;
+        final String priceStr = totalVal.toStringAsFixed(2);
+        final String shortId = order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id;
 
-        Color statusAccent = const Color(0xFF6B7280);
-        final s = order.status.toLowerCase();
-        if (s.contains('yeni') || s.contains('onay bekliyor')) {
-          statusAccent = const Color(0xFF7C3AED);
-        } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor')) {
-          statusAccent = const Color(0xFF2563EB);
-        } else if (s.contains('yolda') || s.contains('way')) {
-          statusAccent = const Color(0xFFD97706);
-        } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam')) {
-          statusAccent = const Color(0xFF16A34A);
-        } else if (s.contains('iptal') || s.contains('cancel') || s.contains('red')) {
-          statusAccent = const Color(0xFFDC2626);
-        }
-
-        return Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          elevation: isNew ? 2 : 0.5,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _showOrderDetailsDialog(context, order),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isNew ? const Color(0xFF5D3EBC) : Colors.grey.shade200,
-                  width: isNew ? 1.5 : 1,
-                ),
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0).withValues(alpha: 0.8), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(11),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Left status accent stripe
-                      Container(
-                        width: 5,
-                        color: statusAccent,
-                      ),
-                      // Card Content
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Top Row: ID + Status Badge + Price
-                              Row(
-                                children: [
-                                  Text(
-                                    '#${order.id.length > 5 ? order.id.substring(order.id.length - 5) : order.id}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13,
-                                      color: Color(0xFF1E293B),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildStatusPill(order.status),
-                                  const Spacer(),
-                                  Text(
-                                    '${order.total} TMT',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 15,
-                                      color: Color(0xFF2B0F6B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-
-                              // Middle Row: Customer name and order summary snippet
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: RichText(
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      text: TextSpan(
-                                        style: const TextStyle(fontSize: 13, color: Colors.black87),
-                                        children: [
-                                          TextSpan(
-                                            text: order.customer,
-                                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                                          ),
-                                          const TextSpan(text: ' • '),
-                                          TextSpan(
-                                            text: order.summary,
-                                            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-
-                              // Bottom Row: Time, Payment pill, Courier tag, and "Detay ›" indicator
-                              Row(
-                                children: [
-                                  Icon(Icons.access_time_rounded, size: 12, color: Colors.grey.shade500),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    order.time,
-                                    style: TextStyle(color: Colors.grey.shade600, fontSize: 11.5, fontWeight: FontWeight.w500),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildPaymentPill(order.payment),
-                                  if (order.floor?.isNotEmpty == true || order.doorNo?.isNotEmpty == true) ...[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEDE9FE),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        'K:${order.floor ?? '-'} D:${order.doorNo ?? '-'}',
-                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9)),
-                                      ),
-                                    ),
-                                  ],
-                                  if (order.courierName != null && order.courierName!.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.purple.shade50,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.directions_bike_rounded, size: 11, color: Colors.purple.shade700),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            order.courierName!,
-                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.purple.shade700),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const Spacer(),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: const [
-                                      Text(
-                                        'Detay',
-                                        style: TextStyle(
-                                          color: Color(0xFF5D3EBC),
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      SizedBox(width: 2),
-                                      Icon(
-                                        Icons.arrow_forward_ios_rounded,
-                                        size: 10,
-                                        color: Color(0xFF5D3EBC),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _showOrderDetailsDialog(context, order),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Row 1: #id + Status badge + Price
+                    Row(
+                      children: [
+                        Text(
+                          '#$shortId',
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16.5,
+                            color: const Color(0xFF0F172A),
+                            letterSpacing: -0.2,
                           ),
                         ),
+                        const SizedBox(width: 10),
+                        _buildStatusBadgeCustom(order.status),
+                        const Spacer(),
+                        Text(
+                          '$priceStr TMT',
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16.5,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Row 2: Customer • Summary
+                    Text(
+                      '${order.customer} • ${order.summary}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF334155),
+                        height: 1.25,
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Divider line
+                    Container(height: 1, color: const Color(0xFFF1F5F9)),
+                    const SizedBox(height: 12),
+
+                    // Row 3: Time | Payment
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.access_time_rounded,
+                          size: 16,
+                          color: Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          order.time,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Container(
+                          width: 1,
+                          height: 12,
+                          color: const Color(0xFFE2E8F0),
+                        ),
+                        const SizedBox(width: 16),
+                        const Icon(
+                          Icons.credit_card_outlined,
+                          size: 16,
+                          color: Color(0xFF64748B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _getPaymentSimpleTitle(order.payment),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -392,32 +501,39 @@ class OrdersTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusPill(String status) {
+  Widget _buildStatusBadgeCustom(String status) {
     final s = status.toLowerCase();
-    String label = 'Tamamlandı';
-    Color bg = Colors.green.shade50;
-    Color fg = Colors.green.shade700;
+    String text = 'Tamamlandy';
+    Color bg = const Color(0xFFEDFDF2);
+    Color fg = const Color(0xFF16A34A);
+    IconData icon = Icons.check_circle_rounded;
 
-    if (s.contains('yeni') || s.contains('onay bekliyor')) {
-      label = 'Yeni';
-      bg = Colors.deepPurple.shade50;
-      fg = Colors.deepPurple.shade700;
-    } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor')) {
-      label = 'Hazırlanıyor';
-      bg = Colors.blue.shade50;
-      fg = Colors.blue.shade700;
-    } else if (s.contains('yolda') || s.contains('way')) {
-      label = 'Yolda';
-      bg = Colors.purple.shade50;
-      fg = Colors.purple.shade700;
-    } else if (s.contains('iptal') || s.contains('cancel')) {
-      label = 'Iptal Edildi';
-      bg = Colors.red.shade50;
-      fg = Colors.red.shade700;
-    } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam')) {
-      label = 'Tamamlandi';
-      bg = Colors.green.shade50;
-      fg = Colors.green.shade700;
+    if (s.contains('yeni') || s.contains('onay') || s.contains('täze') || s.contains('garaş')) {
+      text = 'Garaşylýar';
+      bg = const Color(0xFFFEF3C7);
+      fg = const Color(0xFFD97706);
+      icon = Icons.access_time_rounded;
+    } else if (s.contains('hazır') || s.contains('prep') || s.contains('taýýarlan')) {
+      text = 'Taýynlanylýar';
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0284C7);
+      icon = Icons.restaurant_rounded;
+    } else if (s.contains('yol') || s.contains('way') || s.contains('ýol')) {
+      text = 'Ýolda';
+      bg = const Color(0xFFFFEDD5);
+      fg = const Color(0xFFEA580C);
+      icon = Icons.delivery_dining_rounded;
+    } else if (s.contains('iptal') || s.contains('cancel') || s.contains('ýatyr')) {
+      text = 'Ýatyryldy';
+      bg = const Color(0xFFFEE2E2);
+      fg = const Color(0xFFDC2626);
+      icon = Icons.cancel_rounded;
+    } else {
+      // Delivered / Tamamlandy
+      text = 'Tamamlandy';
+      bg = const Color(0xFFEDFDF2);
+      fg = const Color(0xFF16A34A);
+      icon = Icons.check_circle_rounded;
     }
 
     return Container(
@@ -426,44 +542,140 @@ class OrdersTableWidget extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        label,
-        style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 11),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fg),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: TextStyle(
+              color: fg,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getPaymentSimpleTitle(String payment) {
+    final p = payment.toLowerCase();
+    if (p.contains('kart') || p.contains('card') || p.contains('terminal')) {
+      return 'Kart';
+    }
+    return 'Nagt';
+  }
+
+  Widget _buildStatusPill(BuildContext context, String status) {
+    final s = status.toLowerCase();
+    final t = (String k, {Map<String, String>? params}) => _t(context, k, params: params);
+    String label = t('order_status_completed');
+    Color bg = const Color(0xFF16A34A);
+    Color fg = Colors.white;
+    IconData icon = Icons.check_circle_rounded;
+    Gradient? gradient;
+
+    if (s.contains('yeni') || s.contains('onay bekliyor') || s.contains('täze')) {
+      label = 'Täze';
+      gradient = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF7C3AED), Color(0xFF5D3EBC)],
+      );
+      fg = Colors.white;
+      icon = Icons.bolt_rounded;
+    } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor') || s.contains('taýýarlan')) {
+      label = t('order_status_preparing');
+      bg = const Color(0xFF0284C7); // Icy Bright Ocean Blue
+      fg = Colors.white;
+      icon = Icons.access_time_filled_rounded;
+    } else if (s.contains('yol') || s.contains('way') || s.contains('on_the_way')) {
+      label = t('order_status_onway');
+      bg = const Color(0xFFEA580C); // Vibrant Neon Orange
+      fg = Colors.white;
+      icon = Icons.delivery_dining_rounded;
+    } else if (s.contains('iptal') || s.contains('cancel') || s.contains('ýatyr')) {
+      label = t('order_status_cancelled');
+      bg = const Color(0xFFDC2626); // Vivid Red
+      fg = Colors.white;
+      icon = Icons.cancel_rounded;
+    } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam') || s.contains('gowşur')) {
+      label = t('order_status_completed');
+      bg = const Color(0xFF16A34A); // Emerald Green
+      fg = Colors.white;
+      icon = Icons.check_circle_rounded;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: gradient == null ? bg : null,
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(
+            color: (gradient != null ? const Color(0xFF5D3EBC) : bg).withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: fg, size: 12),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GoogleFonts.nunito(
+              color: fg,
+              fontWeight: FontWeight.w900,
+              fontSize: 11,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildPaymentPill(String payment) {
     final p = payment.toLowerCase();
-    String label = 'Nakit';
-    IconData icon = Icons.payments;
-    Color bg = Colors.grey.shade100;
-    Color fg = Colors.grey.shade700;
+    String label = 'Nagt';
+    IconData icon = Icons.payments_rounded;
+    Color bg = const Color(0xFFF1F5F9);
+    Color fg = const Color(0xFF0F172A);
+    Color iconColor = const Color(0xFF16A34A);
 
-    if (p.contains('online')) {
-      label = 'Online';
-      icon = Icons.smartphone;
-      bg = Colors.teal.shade50;
-      fg = Colors.teal.shade700;
+    if (p.contains('online') || p.contains('onlaýn')) {
+      label = 'Onlaýn';
+      icon = Icons.smartphone_rounded;
+      bg = const Color(0xFFF0FDFA);
+      fg = const Color(0xFF0F766E);
+      iconColor = const Color(0xFF0D9488);
     } else if (p.contains('kart')) {
       label = 'Kart';
-      icon = Icons.credit_card;
-      bg = Colors.indigo.shade50;
-      fg = Colors.indigo.shade700;
+      icon = Icons.credit_card_rounded;
+      bg = const Color(0xFFEFF6FF);
+      fg = const Color(0xFF1D4ED8);
+      iconColor = const Color(0xFF2563EB);
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: fg),
+          Icon(icon, size: 12, color: iconColor),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.bold)),
+          Text(label, style: TextStyle(color: fg, fontSize: 10.5, fontWeight: FontWeight.w900)),
         ],
       ),
     );
@@ -474,26 +686,64 @@ class OrdersTableWidget extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    String label = 'Onayla';
+    final t = (String k, {Map<String, String>? params}) => _t(context, k, params: params);
+    String label = 'Tassykla';
     IconData icon = Icons.check;
     Color color = const Color(0xFF5D3EBC);
 
-    if (order.type == 'ready') {
-      label = 'Yola Çıkar';
+    if (order.isTaxiOrder) {
+      if (order.type == 'new') {
+        label = 'Kabul et';
+        icon = Icons.check_circle_rounded;
+        color = const Color(0xFF16A34A);
+      } else if (order.type == 'ready') {
+        label = 'Ýola çykdym';
+        icon = Icons.local_taxi_rounded;
+        color = const Color(0xFF5D3EBC);
+      } else if (order.type == 'on-way') {
+        if (order.status.contains('Ýetip') || order.status.contains('arrived')) {
+          label = 'Tamamlandy';
+          icon = Icons.flag_rounded;
+          color = const Color(0xFF0D9488);
+        } else {
+          label = 'Bardym';
+          icon = Icons.pin_drop_rounded;
+          color = const Color(0xFFD97706);
+        }
+      }
+    } else if (order.type == 'ready') {
+      label = t('order_status_onway');
       icon = Icons.local_shipping;
       color = Colors.blue;
     } else if (order.type == 'on-way') {
-      label = 'Teslim Et';
+      label = 'Gowşur';
       icon = Icons.check_circle_outline;
       color = Colors.green;
     }
 
     final VoidCallback onPressed = () {
+      if (order.isTaxiOrder) {
+        if (order.type == 'new') {
+          widget.onAction(order.firestoreId, 'accept');
+        } else if (order.type == 'ready') {
+          widget.onAction(order.firestoreId, 'on_way');
+        } else if (order.type == 'on-way') {
+          if (order.status.contains('Ýetip') || order.status.contains('arrived')) {
+            widget.onAction(order.firestoreId, 'delivered');
+          } else {
+            widget.onAction(order.firestoreId, 'arrived');
+          }
+        }
+        return;
+      }
+
       if (order.type == 'ready') {
-        // Ask for courier
+        // Ask for courier or direct dispatch
         _showCourierSelectDialog(context, order);
+      } else if (order.type == 'on-way') {
+        widget.onAction(order.firestoreId, 'delivered');
       } else {
-        onAction(order.firestoreId, 'accept');
+        widget.onAction(order.firestoreId, 'accept');
       }
     };
 
@@ -526,100 +776,164 @@ class OrdersTableWidget extends StatelessWidget {
     );
   }
 
-  void _confirmRejectOrder(BuildContext context, OrderModel order) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Siparişi İptal Et'),
-        content: Text('Bu siparişi (${order.customer}) iptal etmek istediğinize emin misiniz?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Vazgeç'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              onAction(order.firestoreId, 'reject');
-            },
-            child: const Text('İptal Et', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showCourierSelectDialog(BuildContext context, OrderModel order) {
+  static void showCourierSelectDialog(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName})? onAction,
+  }) {
     final dataProvider = Provider.of<DataProvider>(context, listen: false);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Row(
-          children: const [
+        title: const Row(
+          children: [
             Icon(Icons.directions_bike, color: Color(0xFF5D3EBC)),
             SizedBox(width: 8),
-            Text('Kurye Seçimi'),
+            Text(
+              'Kuryer Saýlaň / Ýola Çykar',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '${order.customer} (${order.total} TMT) siparişini hangi kurye teslim edecek?',
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            ...dataProvider.courierNames.map((name) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: ElevatedButton(
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Müşderi: ${order.customer} • Jemi: ${order.total} TMT\nSargydy ýola çykarmak üçin aşakdaky görnüşlerden saýlaň:',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 16),
+              // Direct dispatch / deliver myself option
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10.0),
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.flash_on_rounded, color: Colors.white, size: 18),
+                  label: const Text(
+                    'Özüm eltip berýärin / Göni ýola çykar',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey.shade100,
-                    foregroundColor: Colors.black87,
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
                     alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(color: Colors.grey.shade300),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () {
                     Navigator.pop(ctx);
-                    onAction(order.firestoreId, 'accept', courierName: name);
+                    onAction?.call(order.firestoreId, 'on_way', courierName: 'Özüm');
                   },
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: const Color(0xFFEBE6F8),
-                        child: Text(
-                          name.isNotEmpty ? name[0] : 'K',
-                          style: const TextStyle(color: Color(0xFF5D3EBC), fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+              if (dataProvider.courierNames.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6.0),
+                  child: Text('Kuryerler:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
+                ),
+                ...dataProvider.courierNames.map((name) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey.shade100,
+                        foregroundColor: Colors.black87,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(color: Colors.grey.shade300),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ],
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        onAction?.call(order.firestoreId, 'on_way', courierName: name);
+                      },
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: const Color(0xFFEBE6F8),
+                            child: Text(
+                              name.isNotEmpty ? name[0] : 'K',
+                              style: const TextStyle(color: Color(0xFF5D3EBC), fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Vazgeç'),
+            child: const Text('Ýap'),
           ),
         ],
       ),
     );
   }
 
-  void _showOrderDetailsDialog(BuildContext context, OrderModel order) {
+  static void confirmRejectOrderStatic(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName})? onAction,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sargydy ýatyr'),
+        content: Text('${order.customer} müşderiniň sargydyny ýatyrmak isleýärsiňizmi?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Ýok'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              onAction?.call(order.firestoreId, 'reject');
+            },
+            child: const Text('Hawa, ýatyr', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmRejectOrder(BuildContext context, OrderModel order) {
+    confirmRejectOrderStatic(context, order, onAction: widget.onAction);
+  }
+
+  void _showCourierSelectDialog(BuildContext context, OrderModel order) {
+    showCourierSelectDialog(context, order, onAction: widget.onAction);
+  }
+
+  static void showOrderDetails(
+    BuildContext context,
+    OrderModel order, {
+    Function(String orderId, String action, {String? courierName})? onAction,
+    Function(OrderModel order)? onSelectCourier,
+    Function(OrderModel order)? onReject,
+  }) {
     final isMobile = MediaQuery.of(context).size.width < 650;
+    final actionCallback = onAction ?? (id, action, {courierName}) {};
+    final courierCallback = onSelectCourier ?? (o) {
+      showCourierSelectDialog(context, o, onAction: actionCallback);
+    };
+    final rejectCallback = onReject ?? (o) {
+      confirmRejectOrderStatic(context, o, onAction: actionCallback);
+    };
+
     if (isMobile) {
       showModalBottomSheet(
         context: context,
@@ -628,9 +942,9 @@ class OrdersTableWidget extends StatelessWidget {
         backgroundColor: Colors.transparent,
         builder: (ctx) => _OrderDetailsModal(
           order: order,
-          onAction: onAction,
-          onSelectCourier: (o) => _showCourierSelectDialog(context, o),
-          onReject: (o) => _confirmRejectOrder(context, o),
+          onAction: actionCallback,
+          onSelectCourier: courierCallback,
+          onReject: rejectCallback,
           isMobile: true,
         ),
       );
@@ -643,15 +957,19 @@ class OrdersTableWidget extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 540, maxHeight: 750),
             child: _OrderDetailsModal(
               order: order,
-              onAction: onAction,
-              onSelectCourier: (o) => _showCourierSelectDialog(context, o),
-              onReject: (o) => _confirmRejectOrder(context, o),
+              onAction: actionCallback,
+              onSelectCourier: courierCallback,
+              onReject: rejectCallback,
               isMobile: false,
             ),
           ),
         ),
       );
     }
+  }
+
+  void _showOrderDetailsDialog(BuildContext context, OrderModel order) {
+    showOrderDetails(context, order, onAction: widget.onAction);
   }
 }
 
@@ -678,10 +996,22 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
   String? _displayFloor;
   String? _displayDoorNo;
   String? _displayBuildingNo;
+  String? _displayStreet;
+  String? _displayAddressDescription;
+  String? _displayDistrict;
+  String? _displayCity;
   bool _isLoadingAddress = false;
   Timer? _countdownTimer;
   String? _deliveryTime;
   int? _customDurationMinutes;
+
+  String t(String k, {Map<String, String>? params}) {
+    return AppTranslations.translate(
+      k,
+      Provider.of<AppProvider>(context, listen: false).language,
+      params: params,
+    );
+  }
 
   @override
   void initState() {
@@ -689,6 +1019,10 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
     _displayFloor = widget.order.floor;
     _displayDoorNo = widget.order.doorNo;
     _displayBuildingNo = widget.order.buildingNo;
+    _displayStreet = widget.order.street;
+    _displayAddressDescription = widget.order.addressDescription;
+    _displayDistrict = widget.order.district;
+    _displayCity = widget.order.city;
     _deliveryTime = widget.order.deliveryTime;
 
     // Her saniye geri sayımı güncelle
@@ -696,8 +1030,10 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       if (mounted) setState(() {});
     });
 
-    if ((_displayFloor == null || _displayFloor!.isEmpty) &&
-        (_displayDoorNo == null || _displayDoorNo!.isEmpty)) {
+    if ((_displayFloor == null || _displayFloor!.isEmpty) ||
+        (_displayDoorNo == null || _displayDoorNo!.isEmpty) ||
+        (_displayStreet == null || _displayStreet!.isEmpty) ||
+        (_displayBuildingNo == null || _displayBuildingNo!.isEmpty)) {
       _fetchAddressDetails();
     }
   }
@@ -740,16 +1076,28 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       );
 
       final data = matchedDoc.data();
-      final floor = data['floor']?.toString() ?? '';
-      final doorNo = data['doorNo']?.toString() ?? '';
-      final buildingNo = data['buildingNo']?.toString() ?? '';
-      final street = data['street']?.toString() ?? '';
+      final floor = data['floor']?.toString() ?? data['kat']?.toString() ?? data['gat']?.toString() ?? '';
+      final doorNo = data['doorNo']?.toString() ?? data['daire']?.toString() ?? data['kapy']?.toString() ?? data['gapy']?.toString() ?? '';
+      final buildingNo = data['buildingNo']?.toString() ?? data['jay']?.toString() ?? data['bina']?.toString() ?? '';
+      final street = data['street']?.toString() ?? data['koche']?.toString() ?? data['koce']?.toString() ?? data['cadde']?.toString() ?? '';
+      final fullAddress = data['fullAddress']?.toString() ?? data['address']?.toString() ?? '';
+      final addressDesc = data['addressDescription']?.toString() ?? data['details']?.toString() ?? data['aciklama']?.toString() ?? '';
+      final district = data['district']?.toString() ?? data['etrap']?.toString() ?? '';
+      final city = data['city']?.toString() ?? data['saher']?.toString() ?? '';
 
       if (mounted) {
         setState(() {
-          _displayFloor = floor;
-          _displayDoorNo = doorNo;
-          _displayBuildingNo = buildingNo;
+          if (floor.isNotEmpty) _displayFloor = floor;
+          if (doorNo.isNotEmpty) _displayDoorNo = doorNo;
+          if (buildingNo.isNotEmpty) _displayBuildingNo = buildingNo;
+          if (street.isNotEmpty) _displayStreet = street;
+          if (addressDesc.isNotEmpty) {
+            _displayAddressDescription = addressDesc;
+          } else if (fullAddress.isNotEmpty && fullAddress != widget.order.address) {
+            _displayAddressDescription = fullAddress;
+          }
+          if (district.isNotEmpty) _displayDistrict = district;
+          if (city.isNotEmpty) _displayCity = city;
           _isLoadingAddress = false;
         });
 
@@ -760,6 +1108,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
             if (doorNo.isNotEmpty) 'doorNo': doorNo,
             if (buildingNo.isNotEmpty) 'buildingNo': buildingNo,
             if (street.isNotEmpty) 'street': street,
+            if (_displayAddressDescription?.isNotEmpty == true) 'addressDescription': _displayAddressDescription,
+            if (district.isNotEmpty) 'district': district,
+            if (city.isNotEmpty) 'city': city,
           });
         } catch (_) {}
       }
@@ -944,7 +1295,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
             Icon(Icons.check_circle_rounded, size: 13, color: Color(0xFF15803D)),
             SizedBox(width: 4),
             Text(
-              'Teslim Edildi',
+              'Gowşuryldy',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.bold,
@@ -966,12 +1317,12 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.cancel_rounded, size: 13, color: Color(0xFFB91C1C)),
-            SizedBox(width: 4),
+          children: [
+            const Icon(Icons.cancel_rounded, size: 13, color: Color(0xFFB91C1C)),
+            const SizedBox(width: 4),
             Text(
-              'İptal Edildi',
-              style: TextStyle(
+              t('order_status_cancelled'),
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFFB91C1C),
@@ -1007,29 +1358,29 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
 
       if (ratio > 0.50) {
-        // Yeşil (Bolca vakit var, %50'den fazla)
+        // Ýaşyl (Wagt ýeterlik, %50-den köp)
         bgColor = const Color(0xFFDCFCE7);
         borderColor = const Color(0xFF4ADE80);
         textColor = const Color(0xFF15803D);
         icon = Icons.timer_outlined;
-        statusLabel = 'Teslimat';
+        statusLabel = 'Eltip bermek';
       } else if (ratio > 0.25) {
-        // Sarı / Kehribar (Süre azalıyor, %25-%50 arası)
+        // Sary / Kehribar (Wagt azalýar, %25-%50 arasy)
         bgColor = const Color(0xFFFEF3C7);
         borderColor = const Color(0xFFFBBF24);
         textColor = const Color(0xFFB45309);
         icon = Icons.hourglass_top_rounded;
-        statusLabel = 'Azalıyor';
+        statusLabel = t('order_status_decreasing');
       } else {
-        // Turuncu / Kırmızı (Son dakikalar, %25'in altı)
+        // Mämişi / Gyzyl (Soňky minutlar, %25-iň aşagy)
         bgColor = const Color(0xFFFFEDD5);
         borderColor = const Color(0xFFFB923C);
         textColor = const Color(0xFFC2410C);
         icon = Icons.alarm_rounded;
-        statusLabel = 'Kritik';
+        statusLabel = 'Gyssagly';
       }
     } else {
-      // Koyu Kırmızı (Süre doldu / Gecikme)
+      // Goýy Gyzyl (Wagt doldy / Gijikme)
       final overSeconds = remainingSeconds.abs();
       final m = overSeconds ~/ 60;
       final s = overSeconds % 60;
@@ -1039,14 +1390,14 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
       borderColor = const Color(0xFFDC2626);
       textColor = const Color(0xFFB91C1C);
       icon = Icons.warning_amber_rounded;
-      statusLabel = 'Gecikme';
+      statusLabel = 'Gijikme';
     }
 
     return InkWell(
       onTap: () => _showDurationEditDialog(durationMinutes),
       borderRadius: BorderRadius.circular(8),
       child: Tooltip(
-        message: 'Teslimat Süresi: $durationMinutes dk (Değiştirmek için tıkla)',
+        message: '${t("order_duration_label")}: $durationMinutes min (${t("order_change")})',
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
@@ -1099,29 +1450,29 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
-            children: const [
-              Icon(Icons.access_time_filled_rounded, color: Color(0xFF2B0F6B)),
-              SizedBox(width: 8),
-              Text('Teslimat Süresi',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            children: [
+              const Icon(Icons.access_time_filled_rounded, color: Color(0xFF2B0F6B)),
+              const SizedBox(width: 8),
+              Text(t('order_duration_popup_title'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Mevcut teslimat süresi: $currentDuration dakika',
+              Text(t('order_duration_current', params: {'minutes': currentDuration.toString()}),
                   style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
               const SizedBox(height: 14),
-              const Text('Yeni süre seçin veya süre ekleyin:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(t('order_duration_select_new'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [20, 30, 45, 60].map((min) {
                   return ActionChip(
-                    label: Text('$min dk'),
+                    label: Text('$min min'),
                     backgroundColor: currentDuration == min
                         ? const Color(0xFF2B0F6B)
                         : Colors.grey.shade100,
@@ -1145,7 +1496,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                           _updateDuration(currentDuration + 10, ctx),
                       icon: const Icon(Icons.add, size: 14),
                       label:
-                          const Text('+10 dk', style: TextStyle(fontSize: 12)),
+                          const Text('+10 min', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF2B0F6B),
                         side: const BorderSide(color: Color(0xFF2B0F6B)),
@@ -1159,7 +1510,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                           _updateDuration(currentDuration + 15, ctx),
                       icon: const Icon(Icons.add, size: 14),
                       label:
-                          const Text('+15 dk', style: TextStyle(fontSize: 12)),
+                          const Text('+15 min', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF2B0F6B),
                         side: const BorderSide(color: Color(0xFF2B0F6B)),
@@ -1173,7 +1524,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Kapat'),
+              child: const Text('Ýap'),
             ),
           ],
         );
@@ -1186,13 +1537,13 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
     Navigator.pop(dialogContext);
     setState(() {
       _customDurationMinutes = newMinutes;
-      _deliveryTime = '$newMinutes dk';
+      _deliveryTime = '$newMinutes min';
     });
     try {
       await FirebaseFirestore.instance
           .collection('Emirler')
           .doc(widget.order.firestoreId)
-          .update({'deliveryTime': '$newMinutes dk'});
+          .update({'deliveryTime': '$newMinutes min'});
     } catch (e) {
       debugPrint('Error updating delivery time: $e');
     }
@@ -1237,11 +1588,38 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Text(
-                        'Sipariş Detayı',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1E293B)),
+                      Text(
+                        t('order_detail_title'),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1E293B)),
                       ),
                       const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF7C3AED), Color(0xFF5D3EBC)],
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF5D3EBC).withValues(alpha: 0.25),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          'Sargyt #${order.dailyOrderNumber}',
+                          style: GoogleFonts.nunito(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
@@ -1307,7 +1685,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                order.contact.isNotEmpty ? order.contact : 'Telefon girilmemiş',
+                                order.contact.isNotEmpty ? order.contact : t('order_no_phone'),
                                 style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
                               ),
                             ],
@@ -1323,7 +1701,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                               ElevatedButton.icon(
                                 onPressed: () => _makeCall(order.contact),
                                 icon: const Icon(Icons.phone_rounded, size: 14),
-                                label: const Text('Ara', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                label: const Text('Jaň et', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF16A34A),
                                   foregroundColor: Colors.white,
@@ -1360,13 +1738,13 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'TESLİMAT ADRESİ',
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 0.5),
+                                  Text(
+                                    t('order_delivery_address'),
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 0.5),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    order.address.isNotEmpty ? order.address : 'Adres bilgisi belirtilmemiş',
+                                    order.address.isNotEmpty ? order.address : t('order_no_address'),
                                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
                                   ),
                                 ],
@@ -1375,33 +1753,41 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                           ],
                         ),
 
-                        // Kat, Daire, Bina Badges
-                        if ((_displayFloor?.isNotEmpty == true) ||
-                            (_displayDoorNo?.isNotEmpty == true) ||
-                            (_displayBuildingNo?.isNotEmpty == true)) ...[
+                        // Köçe, Jaý, Gat, Gapy Badges
+                        if ((_displayStreet?.isNotEmpty == true) ||
+                            (_displayBuildingNo?.isNotEmpty == true) ||
+                            (_displayFloor?.isNotEmpty == true) ||
+                            (_displayDoorNo?.isNotEmpty == true)) ...[
                           const SizedBox(height: 12),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              if (_displayStreet?.isNotEmpty == true)
+                                _buildAddressBadge(
+                                  Icons.add_road_rounded,
+                                  'Köçe',
+                                  _displayStreet!,
+                                  const Color(0xFFE11D48),
+                                ),
                               if (_displayBuildingNo?.isNotEmpty == true)
                                 _buildAddressBadge(
-                                  Icons.business_rounded,
-                                  'Bina',
+                                  Icons.home_work_rounded,
+                                  'Jaý',
                                   _displayBuildingNo!,
                                   const Color(0xFF2563EB),
                                 ),
                               if (_displayFloor?.isNotEmpty == true)
                                 _buildAddressBadge(
                                   Icons.layers_rounded,
-                                  'Kat',
+                                  'Gat',
                                   _displayFloor!,
                                   const Color(0xFF7C3AED),
                                 ),
                               if (_displayDoorNo?.isNotEmpty == true)
                                 _buildAddressBadge(
                                   Icons.meeting_room_rounded,
-                                  'Daire',
+                                  'Gapy',
                                   _displayDoorNo!,
                                   const Color(0xFF0D9488),
                                 ),
@@ -1418,10 +1804,68 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Kat ve daire bilgisi kontrol ediliyor...',
+                                t('order_address_checking'),
                                 style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                               ),
                             ],
+                          ),
+                        ],
+
+                        // Adres Açıklaması / Düşündiriş (Müşterinin girdiği adres tarifi)
+                        if ((_displayAddressDescription?.isNotEmpty == true) ||
+                            (order.addressDescription?.isNotEmpty == true)) ...[
+                          Builder(
+                            builder: (context) {
+                              final desc = (_displayAddressDescription?.isNotEmpty == true)
+                                  ? _displayAddressDescription!
+                                  : order.addressDescription!;
+                              if (desc.trim().isEmpty || desc.trim() == order.address.trim()) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFFFDE68A)),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(Icons.edit_note_rounded, size: 18, color: Color(0xFFD97706)),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              t('order_address_note'),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF92400E),
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              desc,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 12.5,
+                                                color: Color(0xFF78350F),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
 
@@ -1442,10 +1886,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                                 ),
                                 children: [
                                   TileLayer(
-                                    urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                                    subdomains: const ['a', 'b', 'c', 'd'],
+                                    urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
                                     userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                                    maxZoom: 20,
+                                    maxZoom: 19,
                                   ),
                                   MarkerLayer(
                                     markers: [
@@ -1497,15 +1940,15 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                           children: [
                             _buildDetailItem(
                               icon: Icons.access_time_rounded,
-                              label: 'SİPARİŞ ZAMANI',
+                              label: t('order_time_label'),
                               value: order.time.isNotEmpty ? order.time : '-',
                               iconColor: const Color(0xFF6366F1),
                             ),
                             Divider(height: 1, color: Colors.grey.shade200),
                             _buildDetailItem(
                               icon: Icons.schedule_rounded,
-                              label: 'TESLİMAT SÜRESİ',
-                              value: '$metaDeliveryMinutes Dakika',
+                              label: t('order_duration_label'),
+                              value: '$metaDeliveryMinutes minut',
                               iconColor: const Color(0xFF0D9488),
                               onTap: () => _showDurationEditDialog(metaDeliveryMinutes),
                               trailing: Container(
@@ -1516,12 +1959,12 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
-                                  children: const [
-                                    Icon(Icons.edit_rounded, size: 12, color: Color(0xFF0D9488)),
-                                    SizedBox(width: 3),
+                                  children: [
+                                    const Icon(Icons.edit_rounded, size: 12, color: Color(0xFF0D9488)),
+                                    const SizedBox(width: 3),
                                     Text(
-                                      'Değiştir',
-                                      style: TextStyle(
+                                      t('order_change'),
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                         color: Color(0xFF0D9488),
@@ -1534,7 +1977,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                             Divider(height: 1, color: Colors.grey.shade200),
                             _buildDetailItem(
                               icon: Icons.payments_rounded,
-                              label: 'ÖDEME TÜRÜ',
+                              label: t('order_payment_type'),
                               value: order.payment,
                               iconColor: const Color(0xFF16A34A),
                             ),
@@ -1548,10 +1991,10 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                             Divider(height: 1, color: Colors.grey.shade200),
                             _buildDetailItem(
                               icon: Icons.directions_bike_rounded,
-                              label: 'KURYE',
+                              label: 'KURYER',
                               value: order.courierName?.isNotEmpty == true
                                   ? order.courierName!
-                                  : 'Henüz atanmadı',
+                                  : t('order_not_assigned'),
                               iconColor: const Color(0xFFE11D48),
                             ),
                           ],
@@ -1565,9 +2008,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Sipariş İçeriği',
-                        style: TextStyle(
+                      Text(
+                        t('order_content_title'),
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                           color: Color(0xFF0F172A),
@@ -1581,7 +2024,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                           border: Border.all(color: const Color(0xFFE6DCF8)),
                         ),
                         child: Text(
-                          '${order.itemsList.length} Çeşit Ürün',
+                          t('order_items_variety', params: {'count': order.itemsList.length.toString()}),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 11.5,
@@ -1629,9 +2072,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'MÜŞTERİ SİPARİŞ NOTU',
-                                  style: TextStyle(
+                                Text(
+                                  t('order_customer_note'),
+                                  style: const TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                     color: Color(0xFFB45309),
@@ -1860,9 +2303,9 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
                                               color: Color(0xFF92400E),
                                             ),
                                             children: [
-                                              const TextSpan(
-                                                text: 'Gelen Not / Açıklama: ',
-                                                style: TextStyle(fontWeight: FontWeight.w700),
+                                              TextSpan(
+                                                text: t('order_customer_note_prefix'),
+                                                style: const TextStyle(fontWeight: FontWeight.w700),
                                               ),
                                               TextSpan(
                                                 text: item.note!,
@@ -1944,28 +2387,28 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
 
   Widget _buildStatusBadge(String status) {
     final s = status.toLowerCase();
-    String label = 'Tamamlandı';
+    String label = t('order_status_completed');
     Color bg = Colors.green.shade50;
     Color fg = Colors.green.shade700;
 
     if (s.contains('yeni') || s.contains('onay')) {
-      label = s.contains('onay') ? 'Onay Bekliyor' : 'Yeni';
+      label = s.contains('onay') ? 'Tassyklama garaşýar' : 'Täze';
       bg = Colors.deepPurple.shade50;
       fg = Colors.deepPurple.shade700;
     } else if (s.contains('hazır') || s.contains('preparing') || s.contains('hazırlanıyor')) {
-      label = 'Hazırlanıyor';
+      label = t('order_status_preparing');
       bg = Colors.blue.shade50;
       fg = Colors.blue.shade700;
     } else if (s.contains('yolda') || s.contains('way')) {
-      label = 'Yolda';
+      label = 'Ýolda';
       bg = Colors.orange.shade50;
       fg = Colors.orange.shade800;
     } else if (s.contains('iptal') || s.contains('cancel') || s.contains('red')) {
-      label = 'İptal Edildi';
+      label = t('order_status_cancelled');
       bg = Colors.red.shade50;
       fg = Colors.red.shade700;
     } else if (s.contains('teslim') || s.contains('delivered') || s.contains('tamam')) {
-      label = 'Teslim Edildi';
+      label = 'Gowşuryldy';
       bg = Colors.green.shade50;
       fg = Colors.green.shade700;
     }
@@ -1996,12 +2439,12 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.check_circle_rounded, color: Colors.green, size: 18),
-            SizedBox(width: 8),
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.green, size: 18),
+            const SizedBox(width: 8),
             Text(
-              'Bu sipariş başarıyla teslim edildi',
-              style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13),
+              t('order_delivered_msg'),
+              style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ],
         ),
@@ -2019,16 +2462,126 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.cancel_rounded, color: Colors.red, size: 18),
-            SizedBox(width: 8),
+          children: [
+            const Icon(Icons.cancel_rounded, color: Colors.red, size: 18),
+            const SizedBox(width: 8),
             Text(
-              'Bu sipariş iptal edildi',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
+              t('order_cancelled_msg'),
+              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ],
         ),
       );
+    }
+
+    if (order.isTaxiOrder) {
+      if (order.type == 'new') {
+        return Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.check_circle_rounded, size: 18),
+                label: const Text('Kabul et', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onAction(order.firestoreId, 'accept');
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.close_rounded, size: 18, color: Colors.red),
+                label: const Text('Ýatyr', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: Colors.red.shade300),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onReject(order);
+                },
+              ),
+            ),
+          ],
+        );
+      } else if (order.type == 'ready') {
+        return Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.local_taxi_rounded, size: 18),
+                label: const Text('Ýola çykdym', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5D3EBC),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onAction(order.firestoreId, 'on_way');
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.close_rounded, size: 18, color: Colors.red),
+                label: const Text('Ýatyr', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: Colors.red.shade300),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onReject(order);
+                },
+              ),
+            ),
+          ],
+        );
+      } else if (order.type == 'on-way') {
+        final hasArrived = order.status.contains('Ýetip') || order.status.contains('arrived');
+        return Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                icon: Icon(hasArrived ? Icons.flag_rounded : Icons.pin_drop_rounded, size: 18),
+                label: Text(hasArrived ? 'Tamamlandy (Puly aldy)' : 'Bardym (Garaşýan)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: hasArrived ? const Color(0xFF0D9488) : const Color(0xFFD97706),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  if (hasArrived) {
+                    widget.onAction(order.firestoreId, 'delivered');
+                  } else {
+                    widget.onAction(order.firestoreId, 'arrived');
+                  }
+                },
+              ),
+            ),
+          ],
+        );
+      }
     }
 
     if (order.type == 'new') {
@@ -2038,7 +2591,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
             flex: 2,
             child: ElevatedButton.icon(
               icon: const Icon(Icons.check_circle_rounded, size: 18),
-              label: const Text('Siparişi Onayla', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              label: Text(t('order_btn_approve'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2B0F6B),
                 foregroundColor: Colors.white,
@@ -2056,7 +2609,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           Expanded(
             child: OutlinedButton.icon(
               icon: const Icon(Icons.close_rounded, size: 18, color: Colors.red),
-              label: const Text('Reddet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
+              label: const Text('Ýatyr', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: Colors.red.shade300),
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -2078,7 +2631,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           Expanded(
             child: ElevatedButton.icon(
               icon: const Icon(Icons.directions_bike_rounded, size: 18),
-              label: const Text('Kuryeye Ver / Yola Çıkar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              label: Text(t('order_btn_send_courier'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
                 foregroundColor: Colors.white,
@@ -2102,7 +2655,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
           Expanded(
             child: ElevatedButton.icon(
               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('Teslim Edildi Olarak İşaretle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              label: Text(t('order_btn_mark_delivered'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
                 foregroundColor: Colors.white,
@@ -2112,7 +2665,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
               ),
               onPressed: () {
                 Navigator.pop(context);
-                widget.onAction(order.firestoreId, 'accept');
+                widget.onAction(order.firestoreId, 'delivered');
               },
             ),
           ),
@@ -2128,7 +2681,7 @@ class _OrderDetailsModalState extends State<_OrderDetailsModal> {
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      child: const Text('Kapat', style: TextStyle(fontWeight: FontWeight.bold)),
+      child: const Text('Ýap', style: TextStyle(fontWeight: FontWeight.bold)),
     );
   }
 }

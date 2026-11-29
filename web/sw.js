@@ -1,5 +1,5 @@
-// mugtgelsin Service Worker for Background Notifications & PWA
-const CACHE_NAME = 'mugtgelsin-sw-v2';
+// gelsin Service Worker for Background Notifications & PWA
+const CACHE_NAME = 'gelsin-sw-v10';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -36,7 +36,7 @@ self.addEventListener('message', (event) => {
     };
 
     event.waitUntil(
-      self.registration.showNotification(title || '🔔 Yeni Sipariş Geldi!', options)
+      self.registration.showNotification(title || '🔔 Täze Sargyt Geldi!', options)
     );
   }
 });

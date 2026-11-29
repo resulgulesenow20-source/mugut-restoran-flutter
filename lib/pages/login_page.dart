@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -19,6 +21,18 @@ class _LoginPageState extends State<LoginPage> {
   String _step = 'phone'; // 'phone' or 'shop'
   bool _isLoading = false;
 
+  String get lang {
+    try {
+      return Provider.of<AppProvider>(context, listen: false).language;
+    } catch (_) {
+      return 'tm';
+    }
+  }
+
+  String t(String key, {Map<String, String>? params}) {
+    return AppTranslations.translate(key, lang, params: params);
+  }
+
   // Shop registration state
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -27,6 +41,8 @@ class _LoginPageState extends State<LoginPage> {
   final _taxController = TextEditingController();
   String _cuisineType = 'Fast Food';
   String _region = 'Aşgabat';
+  bool _userSelectedRegion = false;
+  bool _showChangeRegion = false;
   double _latitude = 37.96;
   double _longitude = 58.326;
 
@@ -44,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
 
   void _setRegion(String regionName) {
     setState(() {
+      _userSelectedRegion = true;
       _region = regionName;
       final coords = _regionCoordinates[regionName];
       if (coords != null) {
@@ -54,6 +71,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _detectRegionFromPhone(String phone) {
+    if (_userSelectedRegion) return;
     if (phone.startsWith('12')) {
       _setRegion('Aşgabat');
     } else if (phone.startsWith('13')) {
@@ -75,7 +93,9 @@ class _LoginPageState extends State<LoginPage> {
     if (_phoneNumber.length < 8) {
       setState(() {
         _phoneNumber += num;
-        _detectRegionFromPhone(_phoneNumber);
+        if (!_userSelectedRegion) {
+          _detectRegionFromPhone(_phoneNumber);
+        }
       });
     }
   }
@@ -90,7 +110,9 @@ class _LoginPageState extends State<LoginPage> {
     if (_phoneNumber.isNotEmpty) {
       setState(() {
         _phoneNumber = _phoneNumber.substring(0, _phoneNumber.length - 1);
-        _detectRegionFromPhone(_phoneNumber);
+        if (!_userSelectedRegion) {
+          _detectRegionFromPhone(_phoneNumber);
+        }
       });
     }
   }
@@ -103,12 +125,26 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _isLoading = true);
       try {
         final fullPhone = '+993$_phoneNumber';
+        if (appProvider.isWaterMode && (_phoneNumber == '64550003' || _phoneNumber == '64550000')) {
+          await appProvider.loginAsGelsinSu();
+          return;
+        }
         final exists = await appProvider.checkShopExists(fullPhone);
 
         if (exists) {
-          await appProvider.handleLogin(fullPhone, {});
+          await appProvider.handleLogin(fullPhone, {
+            if (appProvider.isWaterMode) 'isWater': true,
+            if (appProvider.isWaterMode) 'businessType': 'su',
+          });
         } else {
-          _detectRegionFromPhone(_phoneNumber);
+          if (!_userSelectedRegion) {
+            _detectRegionFromPhone(_phoneNumber);
+          }
+          final coords = _regionCoordinates[_region];
+          if (coords != null) {
+            _latitude = coords.latitude;
+            _longitude = coords.longitude;
+          }
           setState(() {
             _step = 'shop';
           });
@@ -117,12 +153,12 @@ class _LoginPageState extends State<LoginPage> {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Hata'),
+            title: Text(lang == 'ru' ? 'Ошибка' : 'Ýalňyşlyk'),
             content: Text(e.toString()),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Tamam'),
+                child: Text(lang == 'ru' ? 'ОК' : 'Bolýar'),
               ),
             ],
           ),
@@ -148,15 +184,26 @@ class _LoginPageState extends State<LoginPage> {
           'ownerName': _ownerController.text.trim(),
           'address': _addressController.text.trim(),
           'taxNumber': _taxController.text.trim(),
-          'cuisineType': _cuisineType,
+          'cuisineType': appProvider.isMarketMode
+              ? 'Market'
+              : (appProvider.isTaxiMode
+                  ? 'Taxi'
+                  : (appProvider.isWaterMode ? 'Su' : _cuisineType)),
+          'businessType': appProvider.portalType,
+          'isTaxi': appProvider.isTaxiMode,
+          'isWater': appProvider.isWaterMode,
+          'isMarket': appProvider.isMarketMode,
           'region': _region,
+          'city': _region,
+          'saher': _region,
           'latitude': _latitude,
           'longitude': _longitude,
         };
         await appProvider.handleLogin(fullPhone, shopData);
       } catch (e) {
+        final currentLang = Provider.of<AppProvider>(context, listen: false).language;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kayıt oluşturulamadı: $e')),
+          SnackBar(content: Text(currentLang == 'ru' ? 'Не удалось зарегистрироваться: $e' : 'Hasap döredilmedi: $e')),
         );
       } finally {
         setState(() => _isLoading = false);
@@ -183,64 +230,392 @@ class _LoginPageState extends State<LoginPage> {
     String t(String key, {Map<String, String>? params}) =>
         AppTranslations.translate(key, lang, params: params);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            width: 450,
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-            padding: const EdgeInsets.all(32.0),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+    final isMobile = MediaQuery.of(context).size.width < 650;
+
+    final topPadding = MediaQuery.of(context).padding.top;
+    final header = Container(
+      color: const Color(0xFF531ABF),
+      padding: EdgeInsets.only(
+        top: isMobile ? (topPadding > 0 ? topPadding + 4 : 8) : 10,
+        left: 16,
+        right: 16,
+        bottom: 8,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          GelsinLogo(
+            fontSize: 20,
+            onDark: true,
+            suffixText: appProvider.isTaxiMode
+                ? 'taxi'
+                : (appProvider.isWaterMode
+                    ? 'su'
+                    : (appProvider.isMarketMode ? 'market' : 'sargyt')),
+          ),
+          // Language buttons
+          Row(
+            children: [
+              _buildLangBtn('TM', 'tm', lang, onDark: true),
+              const SizedBox(width: 6),
+              _buildLangBtn('RU', 'ru', lang, onDark: true),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final portalSwitcher = Container(
+      margin: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildPortalTab(
+              title: t('portal_restoran'),
+              icon: Icons.restaurant_rounded,
+              isSelected: appProvider.portalType == 'restaurant',
+              activeColor: const Color(0xFF531ABF),
+              onTap: () => appProvider.setPortalType('restaurant'),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Top Header logo & Language switcher
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Small Logo Icon
-                    const MugtGelsinLogo(
-                      fontSize: 18,
-                    ),
-                    // Language buttons
-                    Row(
+          ),
+          const SizedBox(width: 3),
+          Expanded(
+            child: _buildPortalTab(
+              title: t('portal_market'),
+              icon: Icons.shopping_basket_rounded,
+              isSelected: appProvider.portalType == 'market',
+              activeColor: const Color(0xFF059669),
+              onTap: () => appProvider.setPortalType('market'),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Expanded(
+            child: _buildPortalTab(
+              title: t('portal_su'),
+              icon: Icons.water_drop_rounded,
+              isSelected: appProvider.portalType == 'su',
+              activeColor: const Color(0xFF0284C7),
+              onTap: () => appProvider.setPortalType('su'),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Expanded(
+            child: _buildPortalTab(
+              title: t('portal_taxi'),
+              icon: Icons.local_taxi_rounded,
+              isSelected: appProvider.portalType == 'taxi',
+              activeColor: const Color(0xFFD97706),
+              onTap: () => appProvider.setPortalType('taxi'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final formContent = Padding(
+      padding: EdgeInsets.only(
+        left: isMobile ? 18.0 : 28.0,
+        right: isMobile ? 18.0 : 28.0,
+        top: isMobile ? 6.0 : 18.0,
+        bottom: isMobile ? (bottomPadding > 0 ? bottomPadding + 20 : 32.0) : 24.0,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isWaiting) ...[
+            _buildWaitingScreen(t, shop)
+          ] else if (_step == 'phone') ...[
+            _buildPhoneScreen(t, isMobile)
+          ] else ...[
+            _buildShopRegisterScreen(t)
+          ],
+
+          const SizedBox(height: 16),
+          // Footer
+          Text(
+            t('login_footer'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+
+    if (isMobile) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF531ABF),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: Scaffold(
+          backgroundColor: const Color(0xFF531ABF),
+          body: Column(
+            children: [
+              header,
+              Expanded(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  ),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildLangBtn('TM', 'tm', lang),
-                        const SizedBox(width: 4),
-                        _buildLangBtn('RU', 'ru', lang),
+                        if (_step == 'phone') portalSwitcher,
+                        formContent,
                       ],
                     ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 24),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
-                if (isWaiting) ...[
-                  _buildWaitingScreen(t, shop)
-                ] else if (_step == 'phone') ...[
-                  _buildPhoneScreen(t)
-                ] else ...[
-                  _buildShopRegisterScreen(t)
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F9FA),
+        body: Center(
+          child: SingleChildScrollView(
+            child: Container(
+              width: 450,
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  if (_step == 'phone') portalSwitcher,
+                  formContent,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                const SizedBox(height: 24),
-                // Footer
-                Text(
-                  t('login_footer'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+  Widget _buildPortalTab({
+    required String title,
+    required IconData icon,
+    required bool isSelected,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: activeColor.withOpacity(0.28),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: isSelected ? Colors.white : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.nunito(
+                  color: isSelected ? Colors.white : const Color(0xFF64748B),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLangBtn(String label, String value, String currentLang, {bool onDark = false}) {
+    final active = currentLang == value;
+    return InkWell(
+      onTap: () => Provider.of<AppProvider>(context, listen: false).setLanguage(value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: active
+              ? (onDark ? const Color(0xFFFFD500) : const Color(0xFF2B0F6B))
+              : (onDark ? Colors.white.withOpacity(0.12) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: active
+                ? (onDark ? const Color(0xFFFFD500) : const Color(0xFF2B0F6B))
+                : (onDark ? Colors.white24 : Colors.grey.shade300),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active
+                ? (onDark ? const Color(0xFF2B0F6B) : Colors.white)
+                : (onDark ? Colors.white70 : Colors.grey.shade700),
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickLoginCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color primaryColor,
+    required List<Color> bgColors,
+    required Color borderColor,
+    required String btnText,
+    required Future<void> Function() onLogin,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: primaryColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor.withValues(alpha: 0.5), width: 1.2),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isLoading
+              ? null
+              : () async {
+                  setState(() => _isLoading = true);
+                  try {
+                    await onLogin();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString())),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isLoading = false);
+                  }
+                },
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primaryColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.nunito(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          color: primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.nunito(
+                          fontSize: 11,
+                          color: primaryColor.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (_isLoading)
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: primaryColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          lang == 'ru' ? 'Войти' : 'Giriş',
+                          style: GoogleFonts.nunito(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 14),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -249,25 +624,21 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildLangBtn(String label, String value, String currentLang) {
-    final active = currentLang == value;
-    return InkWell(
-      onTap: () => Provider.of<AppProvider>(context, listen: false).setLanguage(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: active ? const Color(0xFF2B0F6B) : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: active ? const Color(0xFF2B0F6B) : Colors.grey.shade300),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? Colors.white : Colors.grey.shade700,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+  Widget _buildDividerOr(String lang) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: Colors.grey.shade200, height: 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              lang == 'ru' ? 'или войти по номеру' : 'ýa-da başga belgi bilen',
+              style: GoogleFonts.nunito(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
+          Expanded(child: Divider(color: Colors.grey.shade200, height: 1)),
+        ],
       ),
     );
   }
@@ -328,13 +699,19 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: 24),
         TextButton(
           onPressed: () => Provider.of<AppProvider>(context, listen: false).handleLogout(),
-          child: const Text('Geri Dön', style: TextStyle(color: Colors.red)),
+          child: Text(t('login_back'), style: const TextStyle(color: Colors.red)),
         ),
       ],
     );
   }
 
-  Widget _buildPhoneScreen(String Function(String) t) {
+  String _formatPhoneDisplay(String phone) {
+    if (phone.length <= 2) return phone;
+    return '${phone.substring(0, 2)} ${phone.substring(2)}';
+  }
+
+  Widget _buildPhoneScreen(String Function(String) t, bool isMobile) {
+    final appProvider = Provider.of<AppProvider>(context);
     final keypadKeys = [
       '1', '2', '3',
       '4', '5', '6',
@@ -345,53 +722,104 @@ class _LoginPageState extends State<LoginPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            child: const MugtGelsinLogo(
-              fontSize: 34,
+        if (appProvider.isMarketMode) ...[
+          _buildQuickLoginCard(
+            title: 'Gelsin Market',
+            subtitle: 'Aşgabat Merkez • +993 64 550001',
+            icon: Icons.storefront_rounded,
+            primaryColor: const Color(0xFF059669),
+            bgColors: const [Color(0xFFECFDF5), Color(0xFFD1FAE5)],
+            borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
+            btnText: t('market_login_quick'),
+            onLogin: () => appProvider.loginAsGelsinMarket(),
+          ),
+          _buildDividerOr(lang),
+        ] else if (appProvider.isTaxiMode) ...[
+          _buildQuickLoginCard(
+            title: 'Gelsin Taxi',
+            subtitle: 'Aşgabat Taksi Park • +993 64 550002',
+            icon: Icons.local_taxi_rounded,
+            primaryColor: const Color(0xFFD97706),
+            bgColors: const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+            borderColor: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+            btnText: t('taxi_login_quick'),
+            onLogin: () => appProvider.loginAsGelsinTaxi(),
+          ),
+          _buildDividerOr(lang),
+        ] else if (appProvider.isWaterMode) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10, top: 2),
+            child: Text(
+              t('login_subtitle_su'),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
-        ),
-        Text(
-          t('login_subtitle'),
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 32),
+        ] else ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10, top: 2),
+            child: Text(
+              t('login_subtitle_restaurant'),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
 
         // Phone Input Display
         Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F3F5),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: _phoneNumber.isNotEmpty ? const Color(0xFF531ABF) : const Color(0xFFE2E8F0),
+              width: _phoneNumber.isNotEmpty ? 1.5 : 1.2,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                t('phone_label'),
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text(
-                    '+993 ',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Colors.black87),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF531ABF).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '+993',
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    color: const Color(0xFF531ABF),
                   ),
-                  Text(
-                    _phoneNumber.isEmpty ? ' ' : _phoneNumber,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, letterSpacing: 1.5),
-                  ),
-                ],
+                ),
               ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  _phoneNumber.isEmpty ? '6_  _ _ _ _ _ _' : _formatPhoneDisplay(_phoneNumber),
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 22,
+                    letterSpacing: 1.5,
+                    color: _phoneNumber.isEmpty ? const Color(0xFFCBD5E1) : const Color(0xFF1E1B4B),
+                  ),
+                ),
+              ),
+              if (_phoneNumber.isNotEmpty)
+                InkWell(
+                  onTap: _handleClear,
+                  borderRadius: BorderRadius.circular(16),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(Icons.cancel_rounded, size: 20, color: Color(0xFF94A3B8)),
+                  ),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         // Region quick selector on phone screen
         Column(
@@ -399,16 +827,16 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Row(
               children: [
-                const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF64748B)),
+                const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFF531ABF)),
                 const SizedBox(width: 4),
-                const Text(
-                  'Sebit / Şäher saýlaň:',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                Text(
+                  lang == 'ru' ? 'Регион / Город:' : 'Sebit / Şäher:',
+                  style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B)),
                 ),
                 const Spacer(),
                 Text(
                   _region,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)),
+                  style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w900, color: const Color(0xFF531ABF)),
                 ),
               ],
             ),
@@ -433,20 +861,20 @@ class _LoginPageState extends State<LoginPage> {
                       borderRadius: BorderRadius.circular(16),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFFF1F5F9),
+                          color: isSelected ? const Color(0xFF531ABF) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFFE2E8F0),
+                            color: isSelected ? const Color(0xFF531ABF) : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Text(
                           r,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? Colors.white : const Color(0xFF334155),
+                          style: GoogleFonts.nunito(
+                            fontSize: 11.5,
+                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected ? Colors.white : const Color(0xFF475569),
                           ),
                         ),
                       ),
@@ -457,85 +885,150 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         // Keypad Grid
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.5,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: isMobile ? 1.35 : 1.65,
           ),
           itemCount: keypadKeys.length,
           itemBuilder: (ctx, idx) {
             final val = keypadKeys[idx];
             if (val == 'backspace') {
               return Material(
-                color: const Color(0xFFE9ECEF),
-                borderRadius: BorderRadius.circular(8),
+                color: const Color(0xFFF3E8FF),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: _handleBackspace,
-                  borderRadius: BorderRadius.circular(8),
-                  child: const Center(child: Icon(Icons.backspace_outlined)),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.backspace_outlined, size: 26, color: Color(0xFF531ABF)),
+                    ),
+                  ),
                 ),
               );
             }
             if (val == 'C') {
               return Material(
-                color: const Color(0xFFEBE6F8),
-                borderRadius: BorderRadius.circular(8),
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: _handleClear,
-                  borderRadius: BorderRadius.circular(8),
-                  child: const Center(
-                    child: Text(
-                      'C',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF5D3EBC)),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+                    ),
+                    child: Center(
+                      child: Text(
+                        'C',
+                        style: GoogleFonts.nunito(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 24,
+                          color: const Color(0xFFDC2626),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               );
             }
             return Material(
-              color: const Color(0xFFE9ECEF),
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 onTap: () => _handleNumberClick(val),
-                borderRadius: BorderRadius.circular(8),
-                child: Center(
-                  child: Text(
-                    val,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+                borderRadius: BorderRadius.circular(14),
+                splashColor: const Color(0xFF531ABF).withValues(alpha: 0.12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      val,
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 26,
+                        color: const Color(0xFF1E1B4B),
+                      ),
+                    ),
                   ),
                 ),
               ),
             );
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
 
-        ElevatedButton(
-          onPressed: _isLoading ? null : _handleLogin,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2B0F6B),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            elevation: 0,
+        Container(
+          height: 54,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF531ABF), Color(0xFF6D28D9)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF531ABF).withValues(alpha: 0.35),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : Text(
-                  t('continue'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _isLoading ? null : _handleLogin,
+              borderRadius: BorderRadius.circular(14),
+              child: Center(
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            t('continue').toUpperCase(),
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16.5,
+                              letterSpacing: 1.0,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+                        ],
+                      ),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -584,10 +1077,9 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         if (selectedLayer == 0)
                           TileLayer(
-                            urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                            subdomains: const ['a', 'b', 'c', 'd'],
+                            urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
                             userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                            maxZoom: 20,
+                            maxZoom: 19,
                           )
                         else
                           TileLayer(
@@ -828,34 +1320,55 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildShopRegisterScreen(String Function(String) t) {
+    final appProvider = Provider.of<AppProvider>(context);
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Restoran maglumatlary',
-            style: TextStyle(
+          Text(
+            appProvider.isTaxiMode
+                ? (lang == 'ru' ? 'Данные службы такси' : 'Taksi maglumatlary')
+                : (appProvider.isWaterMode
+                    ? (lang == 'ru' ? 'Данные доставки воды' : 'Suw kärhanasy maglumatlary')
+                    : (appProvider.isMarketMode
+                        ? (lang == 'ru' ? 'Данные маркета' : 'Market maglumatlary')
+                        : (lang == 'ru' ? 'Данные ресторана' : 'Restoran maglumatlary'))),
+            style: GoogleFonts.nunito(
               fontWeight: FontWeight.w900,
               fontSize: 22,
-              color: Color(0xFF0F172A),
+              color: const Color(0xFF0F172A),
               letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Haýyş, restoran maglumatlaryny doly giriziň.',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+          Text(
+            lang == 'ru' ? 'Пожалуйста, заполните информацию.' : 'Haýyş, maglumatlary doly giriziň.',
+            style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 18),
 
-          // 1. Restoran Ady
+          // 1. Business Name
           _buildFormInputField(
-            label: 'Restoran ady *',
+            label: appProvider.isTaxiMode
+                ? (lang == 'ru' ? 'Название такси / службы *' : 'Taksi ady / gullugy *')
+                : (appProvider.isWaterMode
+                    ? (lang == 'ru' ? 'Название марки воды *' : 'Suw brendiniň ady *')
+                    : (appProvider.isMarketMode
+                        ? (lang == 'ru' ? 'Название маркета *' : 'Market ady *')
+                        : (lang == 'ru' ? 'Название ресторана *' : 'Restoran ady *'))),
             controller: _nameController,
-            icon: Icons.storefront_outlined,
-            hint: 'Meselem: Lezzet Kafe',
-            validator: (v) => v == null || v.isEmpty ? 'Lütfen restoran adını girin' : null,
+            icon: appProvider.isTaxiMode
+                ? Icons.local_taxi_outlined
+                : (appProvider.isWaterMode
+                    ? Icons.water_drop_outlined
+                    : (appProvider.isMarketMode ? Icons.shopping_basket_outlined : Icons.storefront_outlined)),
+            hint: appProvider.isTaxiMode
+                ? 'Meselem: Paýtagt Taksi'
+                : (appProvider.isWaterMode
+                    ? 'Meselem: Arçalyk Suw'
+                    : (appProvider.isMarketMode ? 'Meselem: Kamil Market' : 'Meselem: Lezzet Kafe')),
+            validator: (v) => v == null || v.isEmpty ? (lang == 'ru' ? 'Пожалуйста, заполните это поле' : 'Haýyş, adyny giriziň') : null,
           ),
           const SizedBox(height: 12),
 
@@ -875,7 +1388,7 @@ class _LoginPageState extends State<LoginPage> {
             icon: Icons.edit_location_alt_outlined,
             hint: 'Köçe, jaý belgisi, etrap',
             maxLines: 2,
-            validator: (v) => v == null || v.isEmpty ? 'Lütfen adres girin' : null,
+            validator: (v) => v == null || v.isEmpty ? (lang == 'ru' ? 'Пожалуйста, введите адрес' : 'Haýyş, salgyny giriziň') : null,
           ),
           const SizedBox(height: 12),
 
@@ -888,107 +1401,175 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: 12),
 
-          // 5. Şäher / Welaýat Dropdown & Quick Chips
+          // 5. Confirmed Region Card (Pre-filled from Screen 1)
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Ýerleşýän zolagyňyz (Şäher) *',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: [
-                      'Aşgabat',
-                      'Ahal',
-                      'Balkan',
-                      'Balkanabat',
-                      'Türkmenbaşy',
-                      'Mary',
-                      'Lebap',
-                      'Türkmenabat',
-                      'Daşoguz',
-                    ].contains(_region) ? _region : 'Aşgabat',
-                    isExpanded: true,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B)),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF531ABF),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.location_on_rounded, color: Colors.white, size: 16),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'Aşgabat', child: Text('Aşgabat')),
-                      DropdownMenuItem(value: 'Ahal', child: Text('Ahal')),
-                      DropdownMenuItem(value: 'Balkan', child: Text('Balkan')),
-                      DropdownMenuItem(value: 'Balkanabat', child: Text('Balkanabat')),
-                      DropdownMenuItem(value: 'Türkmenbaşy', child: Text('Türkmenbaşy')),
-                      DropdownMenuItem(value: 'Mary', child: Text('Mary')),
-                      DropdownMenuItem(value: 'Lebap', child: Text('Lebap')),
-                      DropdownMenuItem(value: 'Türkmenabat', child: Text('Türkmenabat')),
-                      DropdownMenuItem(value: 'Daşoguz', child: Text('Daşoguz')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        _setRegion(val);
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      'Aşgabat',
-                      'Ahal',
-                      'Balkanabat',
-                      'Türkmenbaşy',
-                      'Mary',
-                      'Türkmenabat',
-                      'Daşoguz',
-                    ].map((r) {
-                      final isSelected = _region == r ||
-                          (_region == 'Balkan' && r == 'Balkanabat') ||
-                          (_region == 'Lebap' && r == 'Türkmenabat');
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: InkWell(
-                          onTap: () => _setRegion(r),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFEDE9FE) : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected ? const Color(0xFF8B5CF6) : const Color(0xFFE2E8F0),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lang == 'ru' ? 'Регион / Город' : 'Ýerleşýän zolagyňyz (Şäher)',
+                            style: GoogleFonts.nunito(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Text(
+                                _region,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF1E1B4B),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.check_circle_rounded, size: 11, color: Color(0xFF16A34A)),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      lang == 'ru' ? 'Выбран' : 'Saýlanan',
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFF16A34A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _showChangeRegion = !_showChangeRegion;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _showChangeRegion ? const Color(0xFF531ABF) : const Color(0xFFEDE9FE),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _showChangeRegion ? Icons.close_rounded : Icons.edit_rounded,
+                              size: 13,
+                              color: _showChangeRegion ? Colors.white : const Color(0xFF531ABF),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _showChangeRegion ? (lang == 'ru' ? 'Ýap' : 'Ýap') : (lang == 'ru' ? 'Изменить' : 'Üýtget'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: _showChangeRegion ? Colors.white : const Color(0xFF531ABF),
                               ),
                             ),
-                            child: Text(
-                              r,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                                color: isSelected ? const Color(0xFF5B21B6) : const Color(0xFF64748B),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_showChangeRegion) ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        'Aşgabat',
+                        'Ahal',
+                        'Balkanabat',
+                        'Türkmenbaşy',
+                        'Mary',
+                        'Türkmenabat',
+                        'Daşoguz',
+                      ].map((r) {
+                        final isSelected = _region == r ||
+                            (_region == 'Balkan' && r == 'Balkanabat') ||
+                            (_region == 'Lebap' && r == 'Türkmenabat');
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InkWell(
+                            onTap: () {
+                              _setRegion(r);
+                              setState(() {
+                                _showChangeRegion = false;
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: isSelected ? const Color(0xFF531ABF) : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected ? const Color(0xFF531ABF) : const Color(0xFFCBD5E1),
+                                ),
+                              ),
+                              child: Text(
+                                r,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected ? Colors.white : const Color(0xFF334155),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1071,10 +1652,9 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             children: [
                               TileLayer(
-                                urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-                                subdomains: const ['a', 'b', 'c', 'd'],
+                                urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
                                 userAgentPackageName: 'com.mugutgelsin.mugut_restoran_flutter',
-                                maxZoom: 20,
+                                maxZoom: 19,
                               ),
                               MarkerLayer(
                                 markers: [
@@ -1140,7 +1720,7 @@ class _LoginPageState extends State<LoginPage> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Yza gaýt', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  child: Text('Yza gaýt', style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1154,9 +1734,9 @@ class _LoginPageState extends State<LoginPage> {
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
                       : const Icon(Icons.check_circle_rounded, size: 18),
-                  label: const Text(
+                  label: Text(
                     'Ýatda sakla we gir',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF5B21B6),
@@ -1196,25 +1776,25 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+            style: GoogleFonts.nunito(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
             ),
           ),
           TextFormField(
             controller: controller,
             maxLines: maxLines,
             validator: validator,
-            style: const TextStyle(
+            style: GoogleFonts.nunito(
               fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF0F172A),
             ),
             decoration: InputDecoration(
               isDense: true,
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
+              hintStyle: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF94A3B8), fontWeight: FontWeight.w500),
               contentPadding: const EdgeInsets.symmetric(vertical: 4),
               border: InputBorder.none,
               prefixIcon: Padding(

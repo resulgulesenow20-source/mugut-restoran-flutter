@@ -4,18 +4,117 @@ import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
 import '../translations/translations.dart';
 import '../models/models.dart';
+import '../widgets/orders_table.dart';
 
-class CourierPage extends StatelessWidget {
+class CourierPage extends StatefulWidget {
   const CourierPage({super.key});
+
+  @override
+  State<CourierPage> createState() => _CourierPageState();
+}
+
+class _CourierPageState extends State<CourierPage> {
+  DateTime? _selectedDate = DateTime.now();
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  String _formatDate(DateTime d) {
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    return '$day.$month.${d.year}';
+  }
+
+  String _getDateFilterTitle(String lang) {
+    final now = DateTime.now();
+    if (_selectedDate == null) {
+      return lang == 'ru' ? 'Все заказы' : 'Ähli Wagtyň Sargytlary';
+    }
+    if (_isSameDay(_selectedDate!, now)) {
+      return AppTranslations.translate('courier_today_orders', lang);
+    }
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (_isSameDay(_selectedDate!, yesterday)) {
+      return lang == 'ru' ? 'Вчерашние заказы' : 'Düýnki Sargytlar';
+    }
+    return '${_formatDate(_selectedDate!)} ${lang == 'ru' ? 'Заказы' : 'Sargytlary'}';
+  }
+
+  String _getDeliveredTitle(String lang) {
+    final now = DateTime.now();
+    if (_selectedDate == null) {
+      return lang == 'ru' ? 'Все доставленные' : 'Eltip Berlen Sargytlar';
+    }
+    if (_isSameDay(_selectedDate!, now)) {
+      return AppTranslations.translate('courier_today_delivered', lang);
+    }
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (_isSameDay(_selectedDate!, yesterday)) {
+      return lang == 'ru' ? 'Вчера доставленные' : 'Düýn Eltip Berlenler';
+    }
+    return '${_formatDate(_selectedDate!)} ${lang == 'ru' ? 'Доставленные' : 'Eltip Berlenler'}';
+  }
+
+  Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? now,
+      firstDate: DateTime(2023, 1, 1),
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Senenamadan sene saýlaň',
+      cancelText: 'Bes et',
+      confirmText: 'Saýla',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF5D3EBC),
+              onPrimary: Colors.white,
+              onSurface: Color(0xFF1E293B),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
     final dataProvider = Provider.of<DataProvider>(context);
-    final t = (String k) => AppTranslations.translate(k, appProvider.language);
-    
-    // Siparişleri filtrele (sadece bugünün ve teslim edilmiş olanlar)
-    final deliveredOrders = dataProvider.orders.where((o) => o.type == 'delivered').toList();
+    final lang = appProvider.language;
+    final isRu = lang == 'ru';
+    String t(String k) => AppTranslations.translate(k, lang);
+    final now = DateTime.now();
+
+    final isToday = _selectedDate != null && _isSameDay(_selectedDate!, now);
+    final isYesterday = _selectedDate != null && _isSameDay(_selectedDate!, now.subtract(const Duration(days: 1)));
+    final isAll = _selectedDate == null;
+    final isCustomDate = _selectedDate != null && !isToday && !isYesterday;
+
+    // Siparişleri filtrele (seçilen tarihe göre teslim edilmiş olanlar)
+    final allDelivered = dataProvider.orders.where((o) => o.type == 'delivered').toList();
+    List<OrderModel> deliveredOrders;
+    if (_selectedDate == null) {
+      deliveredOrders = allDelivered;
+    } else {
+      final startOfDay = DateTime(_selectedDate!.year, _selectedDate!.month, _selectedDate!.day, 0, 0, 0);
+      final endOfDay = DateTime(_selectedDate!.year, _selectedDate!.month, _selectedDate!.day, 23, 59, 59, 999);
+      deliveredOrders = allDelivered.where((o) {
+        final dt = o.timestamp?.toDate();
+        if (dt == null) return false;
+        return dt.isAfter(startOfDay) && dt.isBefore(endOfDay);
+      }).toList();
+    }
     
     // Alt listeler
     final cashOrders = <OrderModel>[];
@@ -62,93 +161,91 @@ class CourierPage extends StatelessWidget {
       }
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: SingleChildScrollView(
+    return Container(
+      color: const Color(0xFFF8F9FA),
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header (Gizli/Mobil'de de görünecek ama resimde croplanmış olabilir)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEBE6F8),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.local_shipping_outlined, color: Color(0xFF5D3EBC), size: 32),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Kurye Operasyonları',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Gerçek zamanlı performans takibi ve verimlilik raporları',
-                              style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+            // Date Filter Bar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+                ],
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildDateChip(
+                      label: isRu ? 'Сегодня' : 'Şu gün',
+                      icon: Icons.today_rounded,
+                      isSelected: isToday,
+                      onTap: () => setState(() => _selectedDate = DateTime.now()),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildDateChip(
+                      label: isRu ? 'Вчера' : 'Düýn',
+                      icon: Icons.history_rounded,
+                      isSelected: isYesterday,
+                      onTap: () => setState(() => _selectedDate = DateTime.now().subtract(const Duration(days: 1))),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildDateChip(
+                      label: isCustomDate ? '📅 ${_formatDate(_selectedDate!)}' : (isRu ? '📅 Дата' : '📅 Sene saýlaň'),
+                      icon: Icons.calendar_month_rounded,
+                      isSelected: isCustomDate,
+                      onTap: () => _pickDate(context),
+                      isHighlight: isCustomDate,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildDateChip(
+                      label: isRu ? 'Все время' : 'Ähli wagt',
+                      icon: Icons.all_inclusive_rounded,
+                      isSelected: isAll,
+                      onTap: () => setState(() => _selectedDate = null),
+                    ),
+                  ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.print, color: Colors.black87),
-                  label: const Text('Rapor Yazdır', style: TextStyle(color: Colors.black87)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    elevation: 0,
-                    side: BorderSide(color: Colors.grey.shade300),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                )
-              ],
+              ),
             ),
-            const SizedBox(height: 32),
-            
-            // Bugünün Sargytları Title
+            const SizedBox(height: 20),
+
+            // Sene Sargytlary Title
             Row(
               children: [
                 const Icon(Icons.bolt, color: Color(0xFF5D3EBC)),
                 const SizedBox(width: 8),
-                const Text(
-                  'Bugünün Sargytları',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                Text(
+                  _getDateFilterTitle(lang),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             
-            // Bugünün Sargytları Kartları (Mobil'de de 2 kolon olacak)
+            // Sargytlar Kartları (Mobil'de de 2 kolon)
             LayoutBuilder(
               builder: (ctx, constraints) {
                 final isWide = constraints.maxWidth > 800;
                 return GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: isWide ? 4 : 2, // Mobil dahil 2 kolon yapıldı
+                  crossAxisCount: isWide ? 4 : 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: isWide ? 2.5 : 2.0, // Daha iyi görünmesi için oran değiştirildi
+                  childAspectRatio: isWide ? 2.5 : 2.0,
                   children: [
-                    _buildSummaryCard(context, 'Tüm Paketler', 'TOPLAM\nPAKET', totalPackages.toString(), Icons.inventory_2_outlined, const Color(0xFF5D3EBC), const Color(0xFFFFF3E0), deliveredOrders),
-                    _buildSummaryCard(context, 'Nakit Siparişler', 'TOPLAM\nNAKİT', '₺${totalCash.toStringAsFixed(2)}', Icons.payments_outlined, Colors.green, Colors.green.shade50, cashOrders),
-                    _buildSummaryCard(context, 'POS Siparişler', 'TOPLAM POS', '₺${totalPos.toStringAsFixed(2)}', Icons.credit_card_outlined, Colors.blue, Colors.blue.shade50, posOrders),
-                    _buildSummaryCard(context, 'Online Siparişler', 'ONLİNE\nÖDEME', '₺${totalOnline.toStringAsFixed(2)}', Icons.language_outlined, Colors.purple, Colors.purple.shade50, onlineOrders),
+                    _buildSummaryCard(context, t('courier_all_packages'), t('courier_total_pkg'), totalPackages.toString(), Icons.inventory_2_outlined, const Color(0xFF5D3EBC), const Color(0xFFFFF3E0), deliveredOrders),
+                    _buildSummaryCard(context, t('courier_cash_orders'), t('courier_total_cash'), '${totalCash.toStringAsFixed(2)} TMT', Icons.payments_outlined, Colors.green, Colors.green.shade50, cashOrders),
+                    _buildSummaryCard(context, t('courier_pos_orders'), t('courier_total_pos'), '${totalPos.toStringAsFixed(2)} TMT', Icons.credit_card_outlined, Colors.blue, Colors.blue.shade50, posOrders),
+                    _buildSummaryCard(context, t('courier_online_orders'), t('courier_online_pay'), '${totalOnline.toStringAsFixed(2)} TMT', Icons.language_outlined, Colors.purple, Colors.purple.shade50, onlineOrders),
                   ],
                 );
               }
@@ -157,12 +254,28 @@ class CourierPage extends StatelessWidget {
             
             // Kurye Performansı Title
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Icon(Icons.person, color: Colors.black87),
-                const SizedBox(width: 8),
-                const Text(
-                  'Kurye Performansı',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                Row(
+                  children: [
+                    const Icon(Icons.two_wheeler_rounded, color: Color(0xFF5D3EBC)),
+                    const SizedBox(width: 8),
+                    Text(
+                      t('courier_perf'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
+                  ],
+                ),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.settings_rounded, size: 16),
+                  label: Text(t('orders_btn_couriers'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5D3EBC),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _showCourierManageDialog(context, t),
                 ),
               ],
             ),
@@ -177,11 +290,10 @@ class CourierPage extends StatelessWidget {
                 int pkgs = e.value['packages'];
                 double total = e.value['totalAmount'];
                 List<OrderModel> cOrders = e.value['orders'] as List<OrderModel>;
-                // Şimdilik varsayılan verim hesaplaması, paket varsa %100, yoksa %0
                 String verim = pkgs > 0 ? '%100' : '%0';
                 
                 return InkWell(
-                  onTap: () => _showOrderListDialog(context, '$name - Siparişleri', cOrders),
+                  onTap: () => _showOrderListDialog(context, '$name - ${t("nav_orders")}', cOrders),
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
                     width: 300,
@@ -209,7 +321,7 @@ class CourierPage extends StatelessWidget {
                             children: [
                               Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               const SizedBox(height: 4),
-                              Text('$pkgs Paket | ₺${total.toStringAsFixed(2)}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                              Text('$pkgs Paket | ${total.toStringAsFixed(2)} TMT', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -233,7 +345,7 @@ class CourierPage extends StatelessWidget {
             
             const SizedBox(height: 32),
             
-            // Bugün Teslim Edilenler Title
+            // Eltip Berlenler Title
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -241,9 +353,9 @@ class CourierPage extends StatelessWidget {
                   children: [
                     const Icon(Icons.check_circle_outline, color: Colors.green),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Bugün Teslim Edilenler',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    Text(
+                      _getDeliveredTitle(lang),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                   ],
                 ),
@@ -254,7 +366,7 @@ class CourierPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    '${deliveredOrders.length} Teslimat',
+                    '${deliveredOrders.length} ${t("order_delivery")}',
                     style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                 )
@@ -262,11 +374,27 @@ class CourierPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             
-            // Teslimatlar Listesi
+            // Teslimatlar Listesi (Tıklanıp Takip Edilebilir / Details)
             if (deliveredOrders.isEmpty)
-              Text(
-                'Henüz teslimat bulunmuyor.',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.inventory_2_outlined, size: 40, color: Colors.grey.shade400),
+                      const SizedBox(height: 8),
+                      Text(
+                        t('courier_no_delivery'),
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
               )
             else
               ListView.builder(
@@ -282,18 +410,132 @@ class CourierPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: Colors.grey.shade200),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: Colors.green.shade50,
-                        child: const Icon(Icons.check, color: Colors.green),
+                    child: InkWell(
+                      onTap: () {
+                        OrdersTableWidget.showOrderDetails(
+                          context,
+                          order,
+                          onAction: (orderId, action, {courierName}) async {
+                            await dataProvider.handleOrderAction(orderId, action, courierName: courierName);
+                          },
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Colors.green.shade50,
+                              radius: 20,
+                              child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          '#${order.dailyOrderNumber > 0 ? order.dailyOrderNumber : (idx + 1)} ${order.customer}',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.shade50,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '${order.total} TMT',
+                                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${t("nav_courier")}: ${order.courierName ?? t("order_not_assigned")} • ${t("table_payment")}: ${order.payment}',
+                                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(order.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold, fontSize: 13)),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      isRu ? 'Отследить' : 'Yzarla',
+                                      style: const TextStyle(color: Color(0xFF5D3EBC), fontWeight: FontWeight.bold, fontSize: 12),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF5D3EBC)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                      title: Text('${order.customer} - ${order.total} TMT', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('Kurye: ${order.courierName ?? "Bilinmiyor"} | Ödeme: ${order.payment}'),
-                      trailing: Text(order.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
                     ),
                   );
                 },
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateChip({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+    bool isHighlight = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF5D3EBC) : (isHighlight ? const Color(0xFF5D3EBC) : Colors.transparent),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? Colors.white : const Color(0xFF475569),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                color: isSelected ? Colors.white : const Color(0xFF334155),
+              ),
+            ),
           ],
         ),
       ),
@@ -348,6 +590,9 @@ class CourierPage extends StatelessWidget {
   }
 
   void _showOrderListDialog(BuildContext context, String title, List<OrderModel> orders) {
+    final lang = Provider.of<AppProvider>(context, listen: false).language;
+    final isRu = lang == 'ru';
+    String t(String k) => AppTranslations.translate(k, lang);
     showDialog(
       context: context,
       builder: (ctx) {
@@ -366,7 +611,7 @@ class CourierPage extends StatelessWidget {
               ),
               Expanded(
                 child: orders.isEmpty
-                    ? const Center(child: Text("Bu kategoriye ait paket bulunamadı."))
+                    ? Center(child: Text(t('courier_no_pkg_cat')))
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: orders.length,
@@ -379,11 +624,36 @@ class CourierPage extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                               side: BorderSide(color: Colors.grey.shade200),
                             ),
-                            child: ListTile(
-                              title: Text('${o.customer} - ${o.total} TMT', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              subtitle: Text('Ödeme: ${o.payment}\nKurye: ${o.courierName ?? "Belirtilmemiş"}', style: const TextStyle(fontSize: 12)),
-                              trailing: Text(o.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
-                              isThreeLine: true,
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.of(ctx).pop();
+                                OrdersTableWidget.showOrderDetails(
+                                  context,
+                                  o,
+                                  onAction: (orderId, action, {courierName}) async {
+                                    await Provider.of<DataProvider>(context, listen: false).handleOrderAction(orderId, action, courierName: courierName);
+                                  },
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: Colors.green.shade50,
+                                  child: const Icon(Icons.delivery_dining_rounded, color: Colors.green),
+                                ),
+                                title: Text('${o.customer} - ${o.total} TMT', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                subtitle: Text('${t("table_payment")}: ${o.payment}\n${t("nav_courier")}: ${o.courierName ?? t("order_not_assigned")}', style: const TextStyle(fontSize: 12)),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(o.time, style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 2),
+                                    Text(isRu ? 'Отследить >' : 'Yzarla >', style: const TextStyle(color: Color(0xFF5D3EBC), fontSize: 11, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                                isThreeLine: true,
+                              ),
                             ),
                           );
                         },
@@ -393,6 +663,128 @@ class CourierPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  void _showCourierManageDialog(BuildContext context, Function(String) t) {
+    final dataProvider = Provider.of<DataProvider>(context, listen: false);
+    final controllers = dataProvider.courierNames
+        .map((name) => TextEditingController(text: name))
+        .toList();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              children: [
+                const Icon(Icons.two_wheeler_rounded, color: Color(0xFF5D3EBC)),
+                const SizedBox(width: 8),
+                Text(t('orders_courier_manage'), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+              ],
+            ),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t('orders_courier_desc'),
+                      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 16),
+                    ...List.generate(controllers.length, (idx) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10.0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: controllers[idx],
+                                style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 14),
+                                decoration: InputDecoration(
+                                  labelText: '${t('orders_courier_prefix')} ${idx + 1}',
+                                  labelStyle: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w700),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ),
+                            if (controllers.length > 1) ...[
+                              const SizedBox(width: 6),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444)),
+                                tooltip: 'Poz / Sil',
+                                onPressed: () {
+                                  setModalState(() {
+                                    controllers.removeAt(idx);
+                                  });
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('+ Täze Kurye Goş / Kurye Ekle', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF5D3EBC),
+                        side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.5),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        setModalState(() {
+                          controllers.add(TextEditingController(text: 'Kurye ${controllers.length + 1}'));
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t('orders_courier_cancel'), style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800)),
+              ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: Text(t('orders_courier_save')),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5D3EBC),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () async {
+                  final newNames = controllers.map((c) => c.text.trim()).where((name) => name.isNotEmpty).toList();
+                  await dataProvider.updateCouriers(newNames);
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Kuryerler üstünlikli ýatda saklandy! (Kaydedildi)', style: TextStyle(fontWeight: FontWeight.bold)),
+                        backgroundColor: Color(0xFF16A34A),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -39,10 +39,18 @@ class _OrdersPageState extends State<OrdersPage> {
       'completed': orders.where((o) => o.type == 'delivered').length,
     };
 
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day, 0, 0, 0);
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+
     double dailyEarnings = 0.0;
     for (var order in orders) {
-      if (order.type == 'delivered' || order.status.toLowerCase().contains('teslim') || order.status.toLowerCase().contains('tamam')) {
-        dailyEarnings += double.tryParse(order.total) ?? 0.0;
+      final dt = order.timestamp?.toDate();
+      final bool isToday = dt != null && dt.isAfter(todayStart) && dt.isBefore(todayEnd);
+      if (isToday) {
+        if (order.type == 'delivered' || order.status.toLowerCase().contains('teslim') || order.status.toLowerCase().contains('tamam')) {
+          dailyEarnings += double.tryParse(order.total) ?? 0.0;
+        }
       }
     }
 
@@ -61,9 +69,9 @@ class _OrdersPageState extends State<OrdersPage> {
       return matchesTab && matchesSearch;
     }).toList();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: LayoutBuilder(
+    return Container(
+      color: const Color(0xFFF8F9FA),
+      child: LayoutBuilder(
         builder: (ctx, constraints) {
           final isMobile = constraints.maxWidth < 650;
           return SingleChildScrollView(
@@ -145,9 +153,11 @@ class _OrdersPageState extends State<OrdersPage> {
                         Expanded(
                           child: TextField(
                             controller: _searchController,
+                            style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w700, fontSize: 13.5),
                             decoration: InputDecoration(
                               hintText: t('orders_search_hint'),
-                              prefixIcon: const Icon(Icons.search, size: 20),
+                              hintStyle: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w700, fontSize: 13),
+                              prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF0F172A)),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             ),
@@ -160,16 +170,19 @@ class _OrdersPageState extends State<OrdersPage> {
                         ),
                         const SizedBox(width: 16),
                         ElevatedButton.icon(
-                          icon: const Icon(Icons.people_outline, size: 18),
-                          label: Text(t('orders_btn_couriers')),
+                          icon: const Icon(Icons.people_outline, size: 18, color: Color(0xFF0F172A)),
+                          label: Text(
+                            t('orders_btn_couriers'),
+                            style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 13),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: Colors.black87,
+                            foregroundColor: const Color(0xFF0F172A),
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(color: Colors.grey.shade300),
+                              side: BorderSide(color: Colors.grey.shade400),
                             ),
                           ),
                           onPressed: () => _showCourierManageDialog(context, t),
@@ -197,11 +210,11 @@ class _OrdersPageState extends State<OrdersPage> {
                       children: [
                         Text(
                           _getTabTitle(t),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A)),
                         ),
                         Text(
                           '${filteredOrders.length} ' + t('orders_showing'),
-                          style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold, fontSize: 12),
+                          style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 12.5),
                         ),
                       ],
                     ),
@@ -279,10 +292,10 @@ class _OrdersPageState extends State<OrdersPage> {
             const SizedBox(height: 3),
             Text(
               label,
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+              style: const TextStyle(
+                color: Color(0xFF0F172A),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
               ),
               textAlign: TextAlign.center,
               maxLines: 1,
@@ -324,14 +337,14 @@ class _OrdersPageState extends State<OrdersPage> {
               children: [
                 Text(
                   label,
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Color(0xFF0F172A), fontSize: 12.5, fontWeight: FontWeight.w800),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.black87),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -366,14 +379,14 @@ class _OrdersPageState extends State<OrdersPage> {
             Icon(
               icon,
               size: 16,
-              color: active ? Colors.white : Colors.grey.shade700,
+              color: active ? Colors.white : const Color(0xFF0F172A),
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
-                color: active ? Colors.white : Colors.grey.shade700,
-                fontWeight: FontWeight.bold,
+                color: active ? Colors.white : const Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
                 fontSize: 13,
               ),
             ),
@@ -381,15 +394,15 @@ class _OrdersPageState extends State<OrdersPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: active ? Colors.white.withOpacity(0.2) : Colors.grey.shade200,
+                color: active ? Colors.white.withOpacity(0.25) : const Color(0xFFE2E8F0),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 count.toString(),
                 style: TextStyle(
-                  color: active ? Colors.white : Colors.grey.shade700,
+                  color: active ? Colors.white : const Color(0xFF0F172A),
                   fontSize: 10,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ),
@@ -424,56 +437,116 @@ class _OrdersPageState extends State<OrdersPage> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.people_outline, color: Color(0xFF5D3EBC)),
-            SizedBox(width: 8),
-            Text(t('orders_courier_manage')),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t('orders_courier_desc'),
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              ...List.generate(controllers.length, (idx) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: TextField(
-                    controller: controllers[idx],
-                    decoration: InputDecoration(
-                      labelText: t('orders_courier_prefix') + ' ${idx + 1}',
-                      border: const OutlineInputBorder(),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              children: [
+                const Icon(Icons.two_wheeler_rounded, color: Color(0xFF5D3EBC)),
+                const SizedBox(width: 8),
+                Text(t('orders_courier_manage'), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+              ],
+            ),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t('orders_courier_desc'),
+                      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
-                  ),
-                );
-              }),
+                    const SizedBox(height: 16),
+                    ...List.generate(controllers.length, (idx) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10.0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: controllers[idx],
+                                style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 14),
+                                decoration: InputDecoration(
+                                  labelText: '${t('orders_courier_prefix')} ${idx + 1}',
+                                  labelStyle: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w700),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                              ),
+                            ),
+                            if (controllers.length > 1) ...[
+                              const SizedBox(width: 6),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444)),
+                                tooltip: 'Poz / Sil',
+                                onPressed: () {
+                                  setModalState(() {
+                                    controllers.removeAt(idx);
+                                  });
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('+ Täze Kurye Goş / Kurye Ekle', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF5D3EBC),
+                        side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.5),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        setModalState(() {
+                          controllers.add(TextEditingController(text: 'Kurye ${controllers.length + 1}'));
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t('orders_courier_cancel'), style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800)),
+              ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: Text(t('orders_courier_save')),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5D3EBC),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () async {
+                  final newNames = controllers.map((c) => c.text.trim()).where((name) => name.isNotEmpty).toList();
+                  await dataProvider.updateCouriers(newNames);
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Kuryerler üstünlikli ýatda saklandy! (Kaydedildi)', style: TextStyle(fontWeight: FontWeight.bold)),
+                        backgroundColor: Color(0xFF16A34A),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(t('orders_courier_cancel')),
-          ),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.save, size: 16),
-            label: Text(t('orders_courier_save')),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5D3EBC), foregroundColor: Colors.white),
-            onPressed: () {
-              final newNames = controllers.map((c) => c.text.trim()).toList();
-              dataProvider.updateCouriers(newNames);
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
+          );
+        },
       ),
     );
   }

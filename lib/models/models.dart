@@ -23,6 +23,24 @@ class ShopModel {
   final bool autoApprove;
   final String deliveryMode;
   final bool forwardToCourier;
+  final bool specialOfferActive;
+  final double specialOfferMinAmount;
+  final String specialOfferText;
+  final double specialOfferDiscount;
+  final String specialOfferType;
+  final String businessType;
+  final String? city;
+  final String? region;
+  final double cityFare;
+  final double outOfCityFare;
+  final double nightFare;
+  final String carModel;
+  final String carPlate;
+  final List<String> deliveryDistricts;
+
+  bool get isMarket => businessType == 'market' || cuisineType.toLowerCase().contains('market');
+  bool get isTaxi => businessType == 'taxi' || cuisineType.toLowerCase().contains('taxi') || restaurantName.toLowerCase().contains('taxi') || restaurantName.toLowerCase().contains('taksi');
+  bool get isWater => businessType == 'su' || businessType == 'water' || businessType == 'gelsin_su' || phone == '+99364550003' || mugutId == 'gelsin_su' || restaurantName.toLowerCase().trim() == 'gelsin su';
 
   ShopModel({
     required this.phone,
@@ -47,6 +65,20 @@ class ShopModel {
     required this.autoApprove,
     required this.deliveryMode,
     required this.forwardToCourier,
+    this.businessType = 'restaurant',
+    this.city,
+    this.region,
+    this.deliveryDistricts = const [],
+    this.cityFare = 15.0,
+    this.outOfCityFare = 30.0,
+    this.nightFare = 20.0,
+    this.carModel = '',
+    this.carPlate = '',
+    this.specialOfferActive = false,
+    this.specialOfferMinAmount = 300.0,
+    this.specialOfferText = '300 TMT we ýokary sargytlarda ýörite sowgat berilýär!',
+    this.specialOfferDiscount = 0.0,
+    this.specialOfferType = 'gift',
   });
 
   factory ShopModel.fromMap(Map<String, dynamic> map, String phone) {
@@ -64,15 +96,38 @@ class ShopModel {
       isApproved: map['isApproved'] != false,
       rating: double.tryParse(map['rating']?.toString() ?? '') ?? 0.0,
       reviewCount: int.tryParse(map['reviewCount']?.toString() ?? '') ?? 0,
-      deliveryTime: map['deliveryTime']?.toString() ?? '30-45 dk',
+      deliveryTime: map['deliveryTime']?.toString() ?? '30-45 min',
       deliveryFee: double.tryParse(map['deliveryFee']?.toString() ?? '') ?? 0.0,
-      minOrderAmount: double.tryParse(map['minOrderAmount']?.toString() ?? map['minOrderValue']?.toString() ?? '') ?? 50.0,
+      minOrderAmount: double.tryParse(map['minOrderAmount']?.toString() ?? map['minOrderValue']?.toString() ?? '') ?? 0.0,
       isVisible: map['isVisible'] != false,
       logoUrl: map['logoUrl']?.toString() ?? map['logo']?.toString() ?? '',
       coverUrl: map['coverUrl']?.toString() ?? map['cover']?.toString() ?? '',
       autoApprove: map['autoApprove'] == true,
-      deliveryMode: map['deliveryMode']?.toString() ?? 'Kendi Kuryem',
+      deliveryMode: map['deliveryMode']?.toString() ?? 'Öz kuryerim',
       forwardToCourier: map['forwardToCourier'] == true,
+      specialOfferActive: map['specialOfferActive'] == true || map['hasSpecialOffer'] == true,
+      specialOfferMinAmount: double.tryParse(map['specialOfferMinAmount']?.toString() ?? map['specialOfferMin']?.toString() ?? '') ?? 300.0,
+      specialOfferText: map['specialOfferText']?.toString() ?? '300 TMT we ýokary sargytlarda ýörite sowgat berilýär!',
+      specialOfferDiscount: double.tryParse(map['specialOfferDiscount']?.toString() ?? '') ?? 0.0,
+      specialOfferType: map['specialOfferType']?.toString() ?? 'gift',
+      businessType: map['businessType']?.toString() ??
+          (map['cuisineType']?.toString().toLowerCase().contains('market') == true
+              ? 'market'
+              : (map['cuisineType']?.toString().toLowerCase().contains('taxi') == true
+                  ? 'taxi'
+                  : (map['cuisineType']?.toString().toLowerCase().contains('su') == true
+                      ? 'su'
+                      : 'restaurant'))),
+      city: map['city']?.toString() ?? map['saher']?.toString() ?? map['region']?.toString(),
+      region: map['region']?.toString() ?? map['city']?.toString() ?? 'Balkan',
+      deliveryDistricts: (map['deliveryDistricts'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          (map['districts'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          const [],
+      cityFare: double.tryParse(map['cityFare']?.toString() ?? map['standartPrice']?.toString() ?? '') ?? 15.0,
+      outOfCityFare: double.tryParse(map['outOfCityFare']?.toString() ?? '') ?? 30.0,
+      nightFare: double.tryParse(map['nightFare']?.toString() ?? '') ?? 20.0,
+      carModel: map['carModel']?.toString() ?? map['car']?.toString() ?? '',
+      carPlate: map['carPlate']?.toString() ?? map['plate']?.toString() ?? '',
     );
   }
 
@@ -101,6 +156,21 @@ class ShopModel {
       'autoApprove': autoApprove,
       'deliveryMode': deliveryMode,
       'forwardToCourier': forwardToCourier,
+      'businessType': businessType,
+      if (city != null) 'city': city,
+      if (region != null) 'region': region,
+      'deliveryDistricts': deliveryDistricts,
+      'cityFare': cityFare,
+      'standartPrice': cityFare,
+      'outOfCityFare': outOfCityFare,
+      'nightFare': nightFare,
+      'carModel': carModel,
+      'carPlate': carPlate,
+      'specialOfferActive': specialOfferActive,
+      'specialOfferMinAmount': specialOfferMinAmount,
+      'specialOfferText': specialOfferText,
+      'specialOfferDiscount': specialOfferDiscount,
+      'specialOfferType': specialOfferType,
     };
   }
 }
@@ -132,6 +202,8 @@ class OrderModel {
   final String? city;
   final String? deliveryTime;
   final String? note;
+  final String? addressDescription;
+  final int dailyOrderNumber;
 
   OrderModel({
     required this.id,
@@ -160,6 +232,8 @@ class OrderModel {
     this.city,
     this.deliveryTime,
     this.note,
+    this.addressDescription,
+    this.dailyOrderNumber = 1,
   });
 
   OrderModel copyWith({
@@ -171,6 +245,8 @@ class OrderModel {
     String? city,
     String? deliveryTime,
     String? note,
+    String? addressDescription,
+    int? dailyOrderNumber,
   }) {
     return OrderModel(
       id: id,
@@ -199,6 +275,8 @@ class OrderModel {
       city: city ?? this.city,
       deliveryTime: deliveryTime ?? this.deliveryTime,
       note: note ?? this.note,
+      addressDescription: addressDescription ?? this.addressDescription,
+      dailyOrderNumber: dailyOrderNumber ?? this.dailyOrderNumber,
     );
   }
 
@@ -207,10 +285,10 @@ class OrderModel {
       return rawItems!.map((it) {
         if (it is Map) {
           return OrderItemModel(
-            name: it['name']?.toString() ?? it['title']?.toString() ?? 'Ürün',
-            count: int.tryParse(it['count']?.toString() ?? it['quantity']?.toString() ?? it['adet']?.toString() ?? '1') ?? 1,
+            name: it['name']?.toString() ?? it['title']?.toString() ?? 'Haryt / Товар',
+            count: int.tryParse(it['count']?.toString() ?? it['quantity']?.toString() ?? it['sany']?.toString() ?? it['adet']?.toString() ?? '1') ?? 1,
             price: double.tryParse(it['price']?.toString() ?? it['total']?.toString() ?? '0') ?? 0.0,
-            note: it['note']?.toString() ?? it['notes']?.toString() ?? it['aciklama']?.toString(),
+            note: it['note']?.toString() ?? it['notes']?.toString() ?? it['bellik']?.toString() ?? it['aciklama']?.toString(),
             imageUrl: it['imageUrl']?.toString() ?? it['image']?.toString() ?? it['img']?.toString(),
             description: it['description']?.toString() ?? it['desc']?.toString(),
             options: it['options'] is List ? (it['options'] as List) : (it['selectedOptions'] is List ? (it['selectedOptions'] as List) : null),
@@ -220,7 +298,7 @@ class OrderModel {
       }).toList();
     }
 
-    if (summary.isNotEmpty && summary != "Ürün detayı bulunmuyor") {
+    if (summary.isNotEmpty && summary != "Ürün detayı bulunmuyor" && summary != "Haryt maglumaty ýok" && summary != "Haryt maglumaty ýok / Нет деталей") {
       final parts = summary.split(RegExp(r'[,;\n]'));
       final list = parts.map((p) {
         final trimmed = p.trim();
@@ -266,29 +344,92 @@ class OrderModel {
       id: map['id']?.toString() ?? docId,
       firestoreId: docId,
       type: computedType,
-      customer: map['customer']?.toString() ?? map['user_name']?.toString() ?? map['userName']?.toString() ?? "İsimsiz Kullanıcı",
+      customer: map['customer']?.toString() ?? map['user_name']?.toString() ?? map['userName']?.toString() ?? "Müşderi",
       customerUid: map['customerUid']?.toString() ?? map['userId']?.toString(),
-      summary: map['summary']?.toString() ?? map['items_summary']?.toString() ?? "Ürün detayı bulunmuyor",
+      summary: map['summary']?.toString() ?? map['items_summary']?.toString() ?? "Haryt maglumaty ýok",
       address: map['deliveryAddress']?.toString() ?? map['address']?.toString() ?? map['address_text']?.toString() ?? map['customer_address']?.toString() ?? "",
       latitude: map['latitude'] != null ? double.tryParse(map['latitude'].toString()) : null,
       longitude: map['longitude'] != null ? double.tryParse(map['longitude'].toString()) : null,
       total: map['total']?.toString() ?? map['price']?.toString() ?? map['total_price']?.toString() ?? "0.00",
-      payment: map['payment']?.toString() ?? map['payment_type']?.toString() ?? map['payment_method']?.toString() ?? "Bilinmiyor",
-      platform: map['platform']?.toString() ?? "mugtgelsin",
+      payment: map['payment']?.toString() ?? map['payment_type']?.toString() ?? map['payment_method']?.toString() ?? "Näbelli",
+      platform: map['platform']?.toString() ?? "gelsin",
       contact: map['contact']?.toString() ?? map['phone']?.toString() ?? map['user_phone']?.toString() ?? "-",
       time: orderTime,
-      status: map['status']?.toString() ?? (computedType == 'new' ? 'Onay Bekliyor' : computedType),
+      status: map['status']?.toString() ?? (computedType == 'new' ? 'Tassyklama garaşýar' : computedType),
       courierName: map['courier_name']?.toString(),
       timestamp: map['createdAt'] as Timestamp?,
       rawItems: map['items'] is List ? (map['items'] as List) : (map['order_items'] is List ? (map['order_items'] as List) : null),
       floor: map['floor']?.toString() ?? map['kat']?.toString() ?? map['gat']?.toString(),
-      doorNo: map['doorNo']?.toString() ?? map['daire']?.toString() ?? map['daireNo']?.toString() ?? map['door_no']?.toString() ?? map['kapy']?.toString(),
-      buildingNo: map['buildingNo']?.toString() ?? map['bina']?.toString() ?? map['binaNo']?.toString() ?? map['building_no']?.toString(),
-      street: map['street']?.toString() ?? map['koche']?.toString() ?? map['cadde']?.toString() ?? map['sokak']?.toString(),
+      doorNo: map['doorNo']?.toString() ?? map['daire']?.toString() ?? map['daireNo']?.toString() ?? map['door_no']?.toString() ?? map['kapy']?.toString() ?? map['gapy']?.toString(),
+      buildingNo: map['buildingNo']?.toString() ?? map['bina']?.toString() ?? map['binaNo']?.toString() ?? map['building_no']?.toString() ?? map['jay']?.toString() ?? map['jayNo']?.toString(),
+      street: map['street']?.toString() ?? map['koche']?.toString() ?? map['koce']?.toString() ?? map['cadde']?.toString() ?? map['sokak']?.toString(),
       district: map['district']?.toString() ?? map['etrap']?.toString() ?? map['ilce']?.toString(),
       city: map['city']?.toString() ?? map['saher']?.toString() ?? map['sehir']?.toString(),
       deliveryTime: map['deliveryTime']?.toString() ?? map['delivery_time']?.toString() ?? map['prepTime']?.toString() ?? map['estimatedTime']?.toString(),
       note: map['note']?.toString() ?? map['orderNote']?.toString() ?? map['customerNote']?.toString() ?? map['notes']?.toString(),
+      addressDescription: map['addressDescription']?.toString() ?? map['addressDetails']?.toString() ?? map['address_description']?.toString() ?? map['aciklama']?.toString() ?? map['details']?.toString() ?? map['salgyDoly']?.toString(),
+      dailyOrderNumber: (map['dailyOrderNumber'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  bool get isTaxiOrder => platform.toLowerCase().contains('taxi') || summary.startsWith('🚕');
+
+  factory OrderModel.fromTaxiRide(Map<String, dynamic> map, String docId) {
+    String currentStatus = (map['status'] ?? 'pending').toString().toLowerCase();
+    String computedType = 'new';
+    String displayStatus = 'Garaşylýar';
+
+    if (currentStatus == 'accepted' || currentStatus == 'ready') {
+      computedType = 'ready';
+      displayStatus = 'Kabul edildi';
+    } else if (currentStatus == 'on_way' || currentStatus == 'on-way') {
+      computedType = 'on-way';
+      displayStatus = 'Ýola çykdy';
+    } else if (currentStatus == 'arrived') {
+      computedType = 'on-way';
+      displayStatus = 'Ýetip geldi';
+    } else if (currentStatus == 'completed' || currentStatus == 'delivered') {
+      computedType = 'delivered';
+      displayStatus = 'Tamamlandy';
+    } else if (currentStatus == 'cancelled' || currentStatus == 'rejected') {
+      computedType = 'cancelled';
+      displayStatus = 'Ýatyryldy';
+    }
+
+    String orderTime = '';
+    if (map['createdAt'] != null && map['createdAt'] is Timestamp) {
+      try {
+        DateTime dt = (map['createdAt'] as Timestamp).toDate();
+        orderTime = "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}";
+      } catch (_) {}
+    }
+
+    final fromLoc = (map['from'] ?? map['pickupAddress'] ?? 'Balkanabat').toString();
+    final toLoc = (map['to'] ?? map['destination'] ?? 'Merkez').toString();
+    final customerName = (map['customerName'] ?? map['customer'] ?? 'Taksi Müşderisi').toString();
+    final customerPhone = (map['customerPhone'] ?? map['phone'] ?? '').toString();
+    final priceVal = map['price'] != null ? "${map['price']} TMT" : "15 TMT";
+
+    return OrderModel(
+      id: map['recordId']?.toString() ?? docId,
+      firestoreId: docId,
+      type: computedType,
+      customer: customerName,
+      customerUid: map['customerUid']?.toString() ?? map['userId']?.toString(),
+      summary: "🚕 $fromLoc ➔ $toLoc",
+      address: "$fromLoc ➔ $toLoc",
+      total: priceVal,
+      payment: map['payment']?.toString() ?? "Nagt",
+      platform: "Gelsin Taxi",
+      contact: customerPhone.isNotEmpty ? customerPhone : (map['driverPhone']?.toString() ?? '-'),
+      time: orderTime,
+      status: displayStatus,
+      courierName: map['carModel'] != null ? "${map['carModel']} • ${map['carPlate'] ?? ''}" : null,
+      timestamp: map['createdAt'] as Timestamp?,
+      note: map['note']?.toString(),
+      addressDescription: "Biniş: $fromLoc | Barmaly: $toLoc",
+      street: fromLoc,
+      city: toLoc,
     );
   }
 }
@@ -358,7 +499,9 @@ class MenuItemModel {
       imageUrl: map['image_url']?.toString() ?? map['Resim']?.toString() ?? map['logoUrl']?.toString() ?? '',
       category: map['category']?.toString() ?? 'Genel',
       isVisible: map['isVisible'] != false,
-      stock: int.tryParse(map['stock']?.toString() ?? '') ?? 1,
+      stock: (map['isAvailable'] == false || map['inStock'] == false || map['status'] == 'closed')
+          ? 0
+          : (int.tryParse(map['stock']?.toString() ?? '') ?? 1),
       deleted: map['deleted'] == true,
       variants: map['variants'] as List<dynamic>? ?? [],
       extras: map['extras'] as List<dynamic>? ?? [],
@@ -426,7 +569,7 @@ class RegionModel {
       name: map['name']?.toString() ?? '',
       radius: double.tryParse(map['radius']?.toString() ?? '') ?? 3.0,
       fee: double.tryParse(map['fee']?.toString() ?? '') ?? 0.0,
-      deliveryTime: map['deliveryTime']?.toString() ?? map['pricePerKm']?.toString() ?? '30 dk',
+      deliveryTime: map['deliveryTime']?.toString() ?? map['pricePerKm']?.toString() ?? '30 min',
       minOrder: double.tryParse(map['minOrder']?.toString() ?? '') ?? 100.0,
       color: map['color']?.toString() ?? '#FF6B00',
       polygonPoints: parsedPoints,

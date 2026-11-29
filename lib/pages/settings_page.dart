@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../providers/app_provider.dart';
 import '../providers/data_provider.dart';
 import '../widgets/brand_logo.dart';
+import '../translations/translations.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -24,14 +25,90 @@ class _SettingsPageState extends State<SettingsPage> {
   late TextEditingController _addressController;
   late TextEditingController _minOrderController;
   late TextEditingController _prepTimeController;
+  late TextEditingController _ratingController;
+  late TextEditingController _deliveryTimeController;
+  late TextEditingController _deliveryFeeController;
+  bool _isFreeDelivery = true;
+
+  late TextEditingController _cityFareController;
+  late TextEditingController _outOfCityFareController;
+  late TextEditingController _nightFareController;
+  late TextEditingController _carModelController;
+  late TextEditingController _carPlateController;
 
   Uint8List? _pickedImageBytes;
   String? _pickedImageName;
   bool _isUploadingImage = false;
   bool _isSaving = false;
 
+  static const Map<String, List<String>> _turkmenistanRegions = {
+    'Balkan': [
+      'Balkanabat',
+      'Türkmenbaşy',
+      'Serdar',
+      'Bereket',
+      'Etrek',
+      'Magtymguly',
+      'Esenguly',
+      'Garabogaz',
+      'Hazar',
+    ],
+    'Aşgabat': [
+      'Bagtyýarlyk',
+      'Berkararlyk',
+      'Büzmeýin',
+      'Köpetdag',
+    ],
+    'Ahal': [
+      'Ak bugdaý',
+      'Bäherden',
+      'Gökdepe',
+      'Kaka',
+      'Sarahs',
+      'Tejen',
+      'Babadaýhan',
+    ],
+    'Mary': [
+      'Mary',
+      'Baýramaly',
+      'Murgap',
+      'Sakarçäge',
+      'Türkmengala',
+      'Ýolöten',
+      'Wekilbazar',
+      'Tagtabazar',
+    ],
+    'Lebap': [
+      'Türkmenabat',
+      'Saýat',
+      'Çärjew',
+      'Dänew',
+      'Darganata',
+      'Kerki',
+      'Hojambaz',
+      'Halaç',
+      'Köýtendag',
+    ],
+    'Daşoguz': [
+      'Daşoguz',
+      'Akdepe',
+      'Boldumsaz',
+      'Görogly',
+      'Gubadag',
+      'Gurbansoltan Eje',
+      'Köneürgenç',
+      'Saparmyrat Türkmenbaşy',
+      'Ruhybelent',
+      'S.A.Nyýazow',
+    ],
+  };
+
+  String _selectedRegion = 'Balkan';
+  String _selectedCity = 'Balkanabat';
+  List<String> _selectedDistricts = [];
+
   final List<String> _cuisineOptions = [
-    'Kafe ve restoran',
+    'Kafe we restoran',
     'Fast Food & Burger',
     'Milli Tagamlar',
     'Pizza & Pasta',
@@ -42,14 +119,35 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    final shop = Provider.of<AppProvider>(context, listen: false).shopInfo;
-    _nameController = TextEditingController(text: shop?.restaurantName.isNotEmpty == true ? shop!.restaurantName : 'lezzet kafe');
-    _cuisineController = TextEditingController(text: shop?.cuisineType.isNotEmpty == true ? shop!.cuisineType : 'Kafe ve restoran');
-    _phoneController = TextEditingController(text: shop?.phone.isNotEmpty == true ? shop!.phone : '+90 555 123 45 67');
-    _instagramController = TextEditingController(text: '@mugtgelsin');
-    _websiteController = TextEditingController(text: 'www.mugtgelsin.com');
-    _addressController = TextEditingController(text: shop?.address.isNotEmpty == true ? shop!.address : 'Atatürk Cad. No:12, 06500 Çankaya / Ankara');
-    _minOrderController = TextEditingController(text: (shop?.minOrderAmount ?? 50.0).toInt().toString());
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
+    final shop = appProvider.shopInfo;
+    final defaultName = appProvider.isTaxiMode ? 'Gelsin Taxi' : 'lezzet kafe';
+    final defaultCuisine = appProvider.isTaxiMode ? 'Taksi Hyzmaty' : 'Kafe we restoran';
+    _nameController = TextEditingController(text: shop?.restaurantName.isNotEmpty == true ? shop!.restaurantName : defaultName);
+    _cuisineController = TextEditingController(text: shop?.cuisineType.isNotEmpty == true ? shop!.cuisineType : defaultCuisine);
+    _phoneController = TextEditingController(text: shop?.phone.isNotEmpty == true ? shop!.phone : '+993 65 12 34 56');
+    _instagramController = TextEditingController(text: '@gelsin.tm');
+    _websiteController = TextEditingController(text: 'www.gelsin.tm');
+    _addressController = TextEditingController(text: shop?.address.isNotEmpty == true ? shop!.address : 'Magtymguly şaýoly, Balkanabat');
+    _minOrderController = TextEditingController(text: (shop?.minOrderAmount ?? 0.0).toInt().toString());
+
+    // Sebit we Şäher sazlamalary
+    final initialRegion = shop?.region?.isNotEmpty == true ? shop!.region! : 'Balkan';
+    _selectedRegion = _turkmenistanRegions.containsKey(initialRegion) ? initialRegion : 'Balkan';
+    final districtList = _turkmenistanRegions[_selectedRegion] ?? ['Balkanabat'];
+    final initialCity = shop?.city?.isNotEmpty == true ? shop!.city! : districtList.first;
+    _selectedCity = districtList.contains(initialCity) ? initialCity : districtList.first;
+    if (shop != null && shop.deliveryDistricts.isNotEmpty) {
+      _selectedDistricts = List<String>.from(shop.deliveryDistricts);
+    } else {
+      _selectedDistricts = [_selectedCity];
+    }
+
+    _cityFareController = TextEditingController(text: (shop?.cityFare ?? 15.0).toStringAsFixed(0));
+    _outOfCityFareController = TextEditingController(text: (shop?.outOfCityFare ?? 30.0).toStringAsFixed(0));
+    _nightFareController = TextEditingController(text: (shop?.nightFare ?? 20.0).toStringAsFixed(0));
+    _carModelController = TextEditingController(text: shop?.carModel.isNotEmpty == true ? shop!.carModel : 'Toyota Corolla');
+    _carPlateController = TextEditingController(text: shop?.carPlate.isNotEmpty == true ? shop!.carPlate : '10 AG 777');
 
     int prepTime = 30;
     if (shop != null && shop.deliveryTime.isNotEmpty) {
@@ -59,6 +157,17 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     }
     _prepTimeController = TextEditingController(text: prepTime.toString());
+
+    final currentRating = shop?.rating ?? 5.0;
+    _ratingController = TextEditingController(text: currentRating == 0.0 ? '5.0' : currentRating.toStringAsFixed(1));
+
+    _deliveryTimeController = TextEditingController(
+      text: shop?.deliveryTime.isNotEmpty == true ? shop!.deliveryTime : '30-45 min',
+    );
+
+    final currentFee = shop?.deliveryFee ?? 0.0;
+    _isFreeDelivery = currentFee == 0.0;
+    _deliveryFeeController = TextEditingController(text: currentFee > 0 ? currentFee.toInt().toString() : '0');
   }
 
   @override
@@ -71,6 +180,14 @@ class _SettingsPageState extends State<SettingsPage> {
     _addressController.dispose();
     _minOrderController.dispose();
     _prepTimeController.dispose();
+    _ratingController.dispose();
+    _deliveryTimeController.dispose();
+    _deliveryFeeController.dispose();
+    _cityFareController.dispose();
+    _outOfCityFareController.dispose();
+    _nightFareController.dispose();
+    _carModelController.dispose();
+    _carPlateController.dispose();
     super.dispose();
   }
 
@@ -115,17 +232,19 @@ class _SettingsPageState extends State<SettingsPage> {
       });
 
       if (mounted) {
+        final lang = appProvider.language;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Görsel başarıyla güncellendi! ✅'),
-            backgroundColor: Color(0xFF16A34A),
+          SnackBar(
+            content: Text(AppTranslations.translate('settings_img_success', lang)),
+            backgroundColor: const Color(0xFF16A34A),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final currentLang = Provider.of<AppProvider>(context, listen: false).language;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text(currentLang == 'ru' ? 'Ошибка: $e' : 'Ýalňyşlyk: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -140,33 +259,58 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _isSaving = true);
       final appProvider = Provider.of<AppProvider>(context, listen: false);
       try {
-        final double minOrder = double.tryParse(_minOrderController.text) ?? 50.0;
+        final double feeVal = _isFreeDelivery ? 0.0 : (double.tryParse(_deliveryFeeController.text) ?? 0.0);
+        final String deliveryTimeStr = _deliveryTimeController.text.trim().isNotEmpty
+            ? _deliveryTimeController.text.trim()
+            : '30-45 min';
+
         final settingsMap = {
           'restaurantName': _nameController.text.trim(),
           'cuisineType': _cuisineController.text.trim(),
+          if (appProvider.isTaxiMode) 'businessType': 'taxi',
+          if (appProvider.isTaxiMode) 'isTaxi': true,
+          if (appProvider.isTaxiMode) ...{
+            'cityFare': double.tryParse(_cityFareController.text) ?? 15.0,
+            'standartPrice': double.tryParse(_cityFareController.text) ?? 15.0,
+            'deliveryFee': double.tryParse(_cityFareController.text) ?? 15.0,
+            'price': double.tryParse(_cityFareController.text) ?? 15.0,
+            'priceEstimate': '${(double.tryParse(_cityFareController.text) ?? 15.0).toInt()} TMT',
+            'outOfCityFare': double.tryParse(_outOfCityFareController.text) ?? 30.0,
+            'nightFare': double.tryParse(_nightFareController.text) ?? 20.0,
+            'carModel': _carModelController.text.trim(),
+            'carPlate': _carPlateController.text.trim(),
+          },
+          if (!appProvider.isTaxiMode) ...{
+            'deliveryFee': feeVal,
+            'teslimatUcreti': feeVal,
+            'isFreeDelivery': _isFreeDelivery,
+          },
+          if (appProvider.isWaterMode) 'businessType': 'su',
+          if (appProvider.isWaterMode) 'isWater': true,
+          if (appProvider.isMarketMode) 'businessType': 'market',
+          'region': _selectedRegion,
+          'city': _selectedCity,
+          'deliveryDistricts': _selectedDistricts.isNotEmpty ? _selectedDistricts : [_selectedCity],
           'address': _addressController.text.trim(),
           'phone': _phoneController.text.trim(),
-          'minOrderAmount': minOrder,
-          'minOrderValue': minOrder.toString(),
-          'Minimum Sipariş Tutarı': minOrder,
           'instagram': _instagramController.text.trim(),
           'website': _websiteController.text.trim(),
-          'avgPrepTime': int.tryParse(_prepTimeController.text) ?? 30,
-          'deliveryTime': '${_prepTimeController.text.trim()} dk',
+          'deliveryTime': deliveryTimeStr,
         };
         await appProvider.updateShopSettings(settingsMap);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Ayarlar başarıyla kaydedildi! ✨'),
-              backgroundColor: Color(0xFF5B21B6),
+            SnackBar(
+              content: Text(appProvider.language == 'ru' ? 'Настройки успешно сохранены! ✨' : 'Sazlamalar üstünlikli ýatda saklandy! ✨'),
+              backgroundColor: const Color(0xFF5B21B6),
             ),
           );
         }
       } catch (e) {
         if (mounted) {
+          final currentLang = Provider.of<AppProvider>(context, listen: false).language;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+            SnackBar(content: Text(currentLang == 'ru' ? 'Ошибка: $e' : 'Ýalňyşlyk: $e'), backgroundColor: Colors.red),
           );
         }
       } finally {
@@ -181,10 +325,12 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
     final shop = appProvider.shopInfo;
+    final lang = appProvider.language;
+    String t(String key) => AppTranslations.translate(key, appProvider.language);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: SingleChildScrollView(
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
         child: Form(
           key: _formKey,
@@ -192,317 +338,40 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ==========================================
-              // 1. HEADER: Title, Subtitle & Save Button
+              // 1. SAVE BUTTON ROW
               // ==========================================
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Mağaza yönetimi',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Mağazanızın görünümünü ve bilgilerini yönetin',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   ElevatedButton.icon(
                     icon: _isSaving
                         ? const SizedBox(
-                            width: 14,
-                            height: 14,
+                            width: 12,
+                            height: 12,
                             child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                           )
-                        : const Icon(Icons.save_outlined, size: 16),
+                        : const Icon(Icons.save_outlined, size: 14),
                     label: const Text(
-                      'Kaydet',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      'Ýatda sakla',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF5B21B6),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
                     onPressed: _isSaving ? null : _handleSave,
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // ==========================================
-              // 2. STATS ROW: Profil Tamamlanma & Doğrulanmış İşletme
+              // 4. CARD: Mağaza Görseli (Taksi için gereksiz olduğundan gizlendi)
               // ==========================================
-              Row(
-                children: [
-                  // Left Card: Profil Tamamlanma %80
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFF7C3AED), width: 3),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.storefront_outlined,
-                                    color: Color(0xFF7C3AED),
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: const [
-                                    Text(
-                                      'Profil tamamlanma',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF64748B),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      '%80',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w900,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: const LinearProgressIndicator(
-                              value: 0.8,
-                              backgroundColor: Color(0xFFF1F5F9),
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF5B21B6)),
-                              minHeight: 5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Right Card: Doğrulanmış İşletme
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFDCFCE7),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.check_rounded,
-                                    color: Color(0xFF16A34A),
-                                    size: 22,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Doğrulanmış işletme',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF0FDF4),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Text(
-                                        'Doğrulandı',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF16A34A),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // ==========================================
-              // 3. CARD: Dil ve Bölge
-              // ==========================================
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEDE9FE),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.language_rounded,
-                            color: Color(0xFF6D28D9),
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Dil ve bölge',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Segmented Selector (TM / RU)
-                    Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.all(4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildSegmentButton(
-                              label: 'TM',
-                              isActive: appProvider.language == 'tm',
-                              onTap: () => appProvider.setLanguage('tm'),
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildSegmentButton(
-                              label: 'RU',
-                              isActive: appProvider.language == 'ru',
-                              onTap: () => appProvider.setLanguage('ru'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Mağazanızın dilini ve bölgesini seçin.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ==========================================
-              // 4. CARD: Mağaza Görseli
-              // ==========================================
+              if (!appProvider.isTaxiMode) ...[
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -535,8 +404,8 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
-                          'Mağaza görseli',
+                        Text(
+                          t('settings_img_section'),
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -553,7 +422,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Container(
-                            height: 135,
+                            height: 70,
                             width: double.infinity,
                             decoration: BoxDecoration(
                               color: const Color(0xFFF1F5F9),
@@ -582,23 +451,23 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         // Small floating camera badge on cover
                         Positioned(
-                          bottom: 10,
-                          right: 10,
+                          bottom: 6,
+                          right: 6,
                           child: Material(
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(20),
                             child: InkWell(
                               onTap: _isUploadingImage ? null : _handleImagePick,
                               borderRadius: BorderRadius.circular(20),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
-                                    SizedBox(width: 4),
+                                    const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
+                                    const SizedBox(width: 4),
                                     Text(
-                                      'Değiştir',
+                                      t('settings_change_btn'),
                                       style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                                     ),
                                   ],
@@ -614,9 +483,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     // Bottom info & Sleek Half-Sized Compact Button
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Müşterilerinin dikkatini çekecek güçlü bir görsel ekleyin.',
+                            t('settings_img_hint'),
                             style: TextStyle(
                               fontSize: 11,
                               color: Color(0xFF94A3B8),
@@ -640,11 +509,11 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Icon(Icons.upload_rounded, size: 13, color: Color(0xFF6D28D9)),
-                                  SizedBox(width: 5),
+                                children: [
+                                  const Icon(Icons.upload_rounded, size: 13, color: Color(0xFF6D28D9)),
+                                  const SizedBox(width: 5),
                                   Text(
-                                    'Görseli değiştir',
+                                    t('settings_img_change'),
                                     style: TextStyle(
                                       color: Color(0xFF6D28D9),
                                       fontWeight: FontWeight.w700,
@@ -662,6 +531,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               const SizedBox(height: 16),
+            ],
 
               // ==========================================
               // 5. CARD: Kurumsal Profil
@@ -698,9 +568,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
-                          'Kurumsal profil',
-                          style: TextStyle(
+                        Text(
+                          appProvider.isTaxiMode
+                              ? (appProvider.language == 'ru' ? 'Профиль такси' : 'Taksi Profili')
+                              : 'Kurumsal profil',
+                          style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF0F172A),
@@ -710,60 +582,70 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Input 1: Mağaza Adı
+                    // Input 1: Mağaza / Taksi Adı
                     _buildInputField(
-                      label: 'Mağaza adı',
+                      label: appProvider.isTaxiMode
+                          ? (appProvider.language == 'ru' ? 'Название службы такси / Водитель' : 'Taksi Şirketiniň / Sürüjiniň Ady')
+                          : t('settings_shop_name'),
                       controller: _nameController,
-                      validator: (v) => v == null || v.isEmpty ? 'Mağaza adı gereklidir' : null,
+                      validator: (v) => v == null || v.isEmpty ? t('settings_shop_name_required') : null,
                     ),
                     const SizedBox(height: 14),
 
-                    // Input 2 & 3: Kategori (Dropdown) & Telefon (Row)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _buildDropdownField(
-                            label: 'Kategori',
-                            value: _cuisineOptions.contains(_cuisineController.text)
-                                ? _cuisineController.text
-                                : _cuisineOptions.first,
-                            items: _cuisineOptions,
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _cuisineController.text = val);
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildInputField(
-                            label: 'Telefon',
-                            controller: _phoneController,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Input 4: Adres with Map Pin Icon
-                    _buildInputField(
-                      label: 'Adres',
-                      controller: _addressController,
-                      suffixIcon: const Icon(
-                        Icons.location_on_outlined,
-                        color: Color(0xFF6D28D9),
-                        size: 20,
+                    if (appProvider.isTaxiMode) ...[
+                      // Taksi için sadece doğrudan telefon numarası (Kategori ve Restoran adresi gereksiz olduğundan kaldırıldı)
+                      _buildInputField(
+                        label: appProvider.language == 'ru' ? 'Номер телефона' : 'Telefon belgisi',
+                        controller: _phoneController,
                       ),
-                    ),
+                    ] else ...[
+                      // Input 2 & 3: Kategori (Dropdown) & Telefon (Row)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildDropdownField(
+                              label: 'Kategoriýa',
+                              value: _cuisineOptions.contains(_cuisineController.text)
+                                  ? _cuisineController.text
+                                  : _cuisineOptions.first,
+                              items: _cuisineOptions,
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _cuisineController.text = val);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildInputField(
+                              label: 'Telefon belgisi',
+                              controller: _phoneController,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Input 4: Adres with Map Pin Icon
+                      _buildInputField(
+                        label: 'Salgy',
+                        controller: _addressController,
+                        suffixIcon: const Icon(
+                          Icons.location_on_outlined,
+                          color: Color(0xFF6D28D9),
+                          size: 20,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
               // ==========================================
-              // 6. CARD: Operasyonel Ayarlar
+              // 5.5 CARD: Sebit we Hyzmat Bölgeleri (Hizmet Alanı)
               // ==========================================
               Container(
                 padding: const EdgeInsets.all(16),
@@ -787,22 +669,35 @@ class _SettingsPageState extends State<SettingsPage> {
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEDE9FE),
+                            color: const Color(0xFFE0E7FF),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
-                            Icons.tune_rounded,
-                            color: Color(0xFF6D28D9),
+                            Icons.map_rounded,
+                            color: Color(0xFF4338CA),
                             size: 18,
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
-                          'Operasyonel ayarlar',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                lang == 'ru' ? 'Регион и Зоны Обслуживания' : 'Sebit we Hyzmat Bölgeleri',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              Text(
+                                lang == 'ru'
+                                    ? 'Выберите регион и районы, где будет отображаться ваш магазин/служба'
+                                    : 'Dükanyňyzyň/hyzmatyňyzyň mobil goşundysynda haýsy sebitlerde çykmagyny isleýändigiňizi saýlaň',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -812,25 +707,381 @@ class _SettingsPageState extends State<SettingsPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: _buildInputField(
-                            label: 'Minimum Sipariş Tutarı',
-                            controller: _minOrderController,
-                            keyboardType: TextInputType.number,
+                          child: _buildDropdownField(
+                            label: lang == 'ru' ? 'Велаят / Регион' : 'Welaýat / Sebit',
+                            value: _selectedRegion,
+                            items: _turkmenistanRegions.keys.toList(),
+                            onChanged: (val) {
+                              if (val != null && val != _selectedRegion) {
+                                setState(() {
+                                  _selectedRegion = val;
+                                  final newDistricts = _turkmenistanRegions[val] ?? [];
+                                  _selectedCity = newDistricts.isNotEmpty ? newDistricts.first : val;
+                                  _selectedDistricts = [_selectedCity];
+                                });
+                              }
+                            },
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: _buildInputField(
-                            label: 'Ortalama Hazırlık Süresi (dk)',
-                            controller: _prepTimeController,
-                            keyboardType: TextInputType.number,
+                          child: _buildDropdownField(
+                            label: lang == 'ru' ? 'Основной город' : 'Esasy şäher / Merkez',
+                            value: _selectedCity,
+                            items: _turkmenistanRegions[_selectedRegion] ?? [_selectedCity],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() {
+                                  _selectedCity = val;
+                                  if (!_selectedDistricts.contains(val)) {
+                                    _selectedDistricts.add(val);
+                                  }
+                                });
+                              }
+                            },
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 14),
+
+                    // Hizmet Verilen İlçeler Seçimi (Multi-select Chips)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          lang == 'ru' ? 'Районы обслуживания (доставки):' : 'Hyzmat berilýän etraplar (eltip bermek):',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            final allDist = _turkmenistanRegions[_selectedRegion] ?? [];
+                            setState(() {
+                              if (_selectedDistricts.length == allDist.length) {
+                                _selectedDistricts = [_selectedCity];
+                              } else {
+                                _selectedDistricts = List<String>.from(allDist);
+                              }
+                            });
+                          },
+                          child: Text(
+                            _selectedDistricts.length == (_turkmenistanRegions[_selectedRegion]?.length ?? 0)
+                                ? (lang == 'ru' ? 'Только центр' : 'Diňe merkez')
+                                : (lang == 'ru' ? 'Выбрать все' : 'Hemmesini saýla'),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: (_turkmenistanRegions[_selectedRegion] ?? []).map((district) {
+                        final isSelected = _selectedDistricts.contains(district);
+                        return FilterChip(
+                          label: Text(district),
+                          selected: isSelected,
+                          selectedColor: const Color(0xFFEDE9FE),
+                          checkmarkColor: const Color(0xFF6D28D9),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected ? const Color(0xFF6D28D9) : const Color(0xFF475569),
+                          ),
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            side: BorderSide(
+                              color: isSelected ? const Color(0xFF8B5CF6) : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                if (!_selectedDistricts.contains(district)) {
+                                  _selectedDistricts.add(district);
+                                }
+                              } else {
+                                if (_selectedDistricts.length > 1) {
+                                  _selectedDistricts.remove(district);
+                                }
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+
+              // ==========================================
+              // 6. CARD: Operasyonel / Taksi Ayarları
+              // ==========================================
+              if (appProvider.isTaxiMode)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.local_taxi_rounded,
+                              color: Color(0xFFD97706),
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            lang == 'ru' ? 'Тарифы такси и Автомобиль' : 'Taksi nyrhlary we Ulag maglumatlary',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildInputField(
+                              label: lang == 'ru' ? 'Стандартный тариф (ТМТ)' : 'Şäher içi standart (TMT)',
+                              controller: _cityFareController,
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildInputField(
+                              label: lang == 'ru' ? 'Загородный тариф (ТМТ)' : 'Şäher daşy nyrh (TMT)',
+                              controller: _outOfCityFareController,
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildInputField(
+                              label: lang == 'ru' ? 'Ночной тариф (ТМТ)' : 'Gijeki tarife (TMT)',
+                              controller: _nightFareController,
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildInputField(
+                              label: lang == 'ru' ? 'Модель авто' : 'Ulag modeli',
+                              controller: _carModelController,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _buildInputField(
+                        label: lang == 'ru' ? 'Номерной знак авто' : 'Ulag belgisi (Nomeri)',
+                        controller: _carPlateController,
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEDE9FE),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.tune_rounded,
+                              color: Color(0xFF6D28D9),
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Operasion sazlamalar',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _buildInputField(
+                        label: t('settings_delivery_time'),
+                        controller: _deliveryTimeController,
+                      ),
+                      const SizedBox(height: 14),
+                      // Teslimat Tölegi: Mugt ýa-da Tölegli
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t('settings_delivery_fee'),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E293B)),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _isFreeDelivery = true;
+                                        _deliveryFeeController.text = '0';
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                      decoration: BoxDecoration(
+                                        color: _isFreeDelivery ? const Color(0xFFDCFCE7) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: _isFreeDelivery ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            _isFreeDelivery ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                                            size: 16,
+                                            color: _isFreeDelivery ? const Color(0xFF16A34A) : Colors.grey,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            t('settings_free_delivery'),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: _isFreeDelivery ? const Color(0xFF166534) : const Color(0xFF475569),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _isFreeDelivery = false;
+                                        if (_deliveryFeeController.text == '0' || _deliveryFeeController.text.isEmpty) {
+                                          _deliveryFeeController.text = '10';
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                      decoration: BoxDecoration(
+                                        color: !_isFreeDelivery ? const Color(0xFFFEF3C7) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: !_isFreeDelivery ? const Color(0xFFD97706) : const Color(0xFFCBD5E1),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            !_isFreeDelivery ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                                            size: 16,
+                                            color: !_isFreeDelivery ? const Color(0xFFD97706) : Colors.grey,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            t('settings_paid_delivery'),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12.5,
+                                              color: !_isFreeDelivery ? const Color(0xFF92400E) : const Color(0xFF475569),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (!_isFreeDelivery) ...[
+                              const SizedBox(height: 12),
+                              _buildInputField(
+                                label: t('settings_delivery_fee'),
+                                controller: _deliveryFeeController,
+                                keyboardType: TextInputType.number,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 16),
 
               // ==========================================
@@ -846,8 +1097,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Tehlike Bölgesi',
+                    Text(
+                      t('settings_danger_zone_title'),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: Color(0xFFDC2626),
@@ -855,8 +1106,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Hesabınızı kapatmak veya askıya almak için lütfen destek ekibiyle iletişime geçin.',
+                    Text(
+                      t('settings_danger_subtext'),
                       style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12),
                     ),
                     const SizedBox(height: 12),
@@ -868,10 +1119,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Destek ekibiyle iletişime geçin: +993 65 000000')),
+                          SnackBar(content: Text(t('settings_support_contact'))),
                         );
                       },
-                      child: const Text('Hesabı Askıya Al / Kapat', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      child: Text(t('settings_suspend_btn'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -879,7 +1130,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
               const SizedBox(height: 32),
               const Center(
-                child: MugtGelsinLogo(
+                child: GelsinLogo(
                   fontSize: 20,
                 ),
               ),
@@ -892,41 +1143,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 24),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSegmentButton({
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          color: isActive ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-            color: isActive ? const Color(0xFF5B21B6) : const Color(0xFF64748B),
           ),
         ),
       ),

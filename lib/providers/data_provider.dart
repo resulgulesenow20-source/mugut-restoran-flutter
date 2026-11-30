@@ -959,8 +959,12 @@ class DataProvider extends ChangeNotifier {
     required double value,
     required double minAmount,
     String? code,
+    String? businessType,
+    String? shopName,
+    String? shopDocId,
   }) async {
     try {
+      final bType = (businessType ?? 'restaurant').toLowerCase();
       await FirebaseFirestore.instance.collection('Kampanyalar').add({
         'title': title,
         'description': description,
@@ -969,12 +973,18 @@ class DataProvider extends ChangeNotifier {
         'minAmount': minAmount,
         'code': code != null && code.isNotEmpty ? code.toUpperCase() : null,
         'shop_id': shopMugutId,
+        'shopId': shopMugutId,
+        'shopDocId': shopDocId,
+        'shopName': shopName,
+        'businessType': bType,
+        'placement': bType,
+        'target_section': bType,
         'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
       debugPrint("Error adding campaign: $e");
-      throw Exception("Aksiýa goşulmady / Акция не добавлена: $e");
+      throw Exception("Aksiýa goşulmady / Акция не добавлеna: $e");
     }
   }
 

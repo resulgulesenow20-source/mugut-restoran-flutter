@@ -80,6 +80,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
     if (text.toLowerCase().contains('eltip bermek mugt') || text.toLowerCase().contains('mugt eltip')) {
       offerType = 'free_delivery';
       discount = 0.0;
+    } else if (text.toLowerCase().contains('sowgat') || text.toLowerCase().contains('gift') || text.toLowerCase().contains('hediye')) {
+      offerType = 'gift';
+      discount = 0.0;
     } else {
       final match = RegExp(r'(\d+(?:\.\d+)?)\s*TMT\s*(?:derrew\s*)?(?:arzanlad[y\u0131][\u015f\u015FsS]|skidka|indirim)', caseSensitive: false).firstMatch(text);
       if (match != null) {
@@ -908,6 +911,7 @@ class _CampaignsPageState extends State<CampaignsPage> {
   }
 
   void _showAddCampaignDialog(BuildContext context, DataProvider dataProvider, Function(String) t) {
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
     final titleController = TextEditingController();
     final descController = TextEditingController();
     final valueController = TextEditingController();
@@ -1016,6 +1020,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
                 Navigator.pop(ctx);
 
                 try {
+                  final bType = appProvider.isMarketMode ? 'market' : (appProvider.isWaterMode ? 'water' : 'restaurant');
+                  final sName = appProvider.shopInfo?.restaurantName ?? '';
+                  final dId = appProvider.shopDocId ?? '';
                   await dataProvider.addCampaign(
                     title: title,
                     description: desc,
@@ -1023,6 +1030,9 @@ class _CampaignsPageState extends State<CampaignsPage> {
                     value: value,
                     minAmount: minAmount,
                     code: code,
+                    businessType: bType,
+                    shopName: sName,
+                    shopDocId: dId,
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Aksiýa üstünlikli goşuldy.')),
